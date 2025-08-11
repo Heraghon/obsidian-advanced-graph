@@ -1,0 +1,11 @@
+{
+	"id": "enhanced-graph-view",
+	"name": "Enhanced Graph View",
+	"version": "1.0.0",
+	"minAppVersion": "0.15.0",
+	"description": "Customizes graph view with node sizing based on link count and edge thickness based on connection frequency.",
+	"author": "Enhanced Graph Plugin",
+	"authorUrl": "",
+	"fundingUrl": "",
+	"isDesktopOnly": false
+}

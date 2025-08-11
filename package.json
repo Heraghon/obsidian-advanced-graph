@@ -1,0 +1,30 @@
+{
+	"name": "obsidian-sample-plugin-bun",
+	"version": "1.0.0",
+	"description": "This is a sample plugin for Obsidian (https://obsidian.md) with bun support.",
+	"main": "main.js",
+	"scripts": {
+		"dev": "bun esbuild.config.mjs",
+		"build": "bun esbuild.config.mjs production",
+		"deploy": "./deploy.sh",
+		"version": "bun version-bump.mjs && git add manifest.json versions.json"
+	},
+	"keywords": [],
+	"author": "",
+	"license": "MIT",
+	"devDependencies": {
+		"@typescript-eslint/eslint-plugin": "5.29.0",
+		"@typescript-eslint/parser": "5.29.0",
+		"builtin-modules": "3.3.0",
+		"esbuild": "0.17.3",
+		"obsidian": "latest",
+		"tslib": "2.4.0"
+	},
+	"dependencies": {
+		"bun-types": "^1.2.12",
+		"obsidian-typings": "^3.7.0",
+		"graphology": "^0.25.4",
+		"graphology-layout-forceatlas2": "^0.10.1",
+		"pixi.js": "^8.0.0"
+	}
+}

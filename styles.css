@@ -1,0 +1,30 @@
+/* Enhanced Graph View Plugin Styles */
+
+/* Smooth transitions for graph elements */
+.graph-view .node circle {
+    transition: r 0.3s ease-in-out;
+}
+
+.graph-view .link line {
+    transition: stroke-width 0.3s ease-in-out;
+}
+
+/* Improved node appearance */
+.graph-view .node circle {
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+}
+
+/* Enhanced edge visibility */
+.graph-view .link line {
+    opacity: 0.8;
+}
+
+/* Hover effects for better interactivity */
+.graph-view .node:hover circle {
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+    opacity: 1;
+}
+
+.graph-view .link:hover line {
+    opacity: 1;
+}
