@@ -1,4 +1,5 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
+import { GlowFilter } from '@pixi/filter-glow';
 import { Graph } from 'graphology';
 import { AdvancedGraphSettings } from '../settings/types';
 
@@ -10,6 +11,7 @@ export class PixiStage {
 	// Scene layers
 	private worldContainer: Container;
 	private edgesContainer: Container;
+  private pulsesContainer: Container;
 	private nodesContainer: Container;
 	private labelsContainer: Container;
 	
@@ -17,11 +19,22 @@ export class PixiStage {
 	private nodeGraphics = new Map<string, Graphics>();
 	private edgeGraphics = new Map<string, Graphics>();
 	private labelTexts = new Map<string, Text>();
+  private labelOriginalAlpha = new Map<string, number>();
 	
 	// Interaction state
 	private hoveredNode: string | null = null;
 	private draggedNode: string | null = null;
 	private isDragging = false;
+
+  // Hover highlight state
+  private adjacencyNeighbors = new Map<string, Set<string>>();
+  private adjacencyEdges = new Map<string, Set<string>>();
+  private nodeOriginalAlpha = new Map<string, number>();
+  private edgeOriginalAlpha = new Map<string, number>();
+  private nodeGlowFilters = new Map<string, GlowFilter>();
+  private activePulses: Array<{ edgeId: string; graphic: Graphics; start: number; duration: number; source: string; target: string }>= [];
+  private animationPhase: number = 0;
+  private tickerActive: boolean = false;
 	
 	constructor(app: Application, settings: AdvancedGraphSettings) {
 		this.app = app;
@@ -43,7 +56,10 @@ export class PixiStage {
 		this.labelsContainer = new Container();
 
 		this.worldContainer.addChild(this.edgesContainer);
-		this.worldContainer.addChild(this.nodesContainer);
+    this.pulsesContainer = new Container();
+    this.pulsesContainer.eventMode = 'none';
+    this.worldContainer.addChild(this.pulsesContainer);
+    this.worldContainer.addChild(this.nodesContainer);
 		this.worldContainer.addChild(this.labelsContainer);
 
 		// Only nodes should capture pointer events; edges/labels must not block background panning
@@ -72,11 +88,15 @@ export class PixiStage {
 	renderGraph(graph: Graph) {
 		console.log('Rendering graph with PixiJS...');
 		
-		// Store current graph reference
+    // Store current graph reference
 		this.currentGraph = graph;
 		
-		// Clear existing graphics
+    // Clear existing graphics and hover state
 		this.clearAll();
+    this.clearHoverState();
+
+    // Build adjacency maps and default alphas
+    this.buildAdjacency(graph);
 
 		// Render edges first (behind nodes)
 		graph.forEachEdge((edge, attributes, source, target) => {
@@ -312,35 +332,211 @@ export class PixiStage {
 		if (!graphics) return;
 
 		if (isHovered) {
-			// Add glow effect
-			graphics.filters = [];
-			graphics.alpha = 1.0;
-			
-			// Show connected edges more prominently
-			this.highlightConnectedEdges(nodeId, true);
+      if (this.isDragging) return;
+      this.hoveredNode = nodeId;
+      this.applyHoverVisuals(nodeId);
+      this.startTicker();
 		} else {
-			// Remove hover effects
-			graphics.filters = null;
-			
-			// Reset connected edges
-			this.highlightConnectedEdges(nodeId, false);
+      // Always clear hover when pointer leaves this node
+      this.hoveredNode = null;
+      this.resetHoverVisuals();
+      this.stopTicker();
 		}
 	}
 
-	private highlightConnectedEdges(nodeId: string, highlight: boolean) {
-		if (!this.currentGraph) return;
+  private applyHoverVisuals(nodeId: string) {
+    if (!this.currentGraph) return;
+    const accent = this.getAccentColor();
 
-		this.currentGraph.forEachEdge(nodeId, (edge, attributes) => {
-			const edgeGraphics = this.edgeGraphics.get(edge);
-			if (!edgeGraphics) return;
+    // Compute highlight sets
+    const neighbors = this.adjacencyNeighbors.get(nodeId) ?? new Set<string>();
+    const highlightNodes = new Set<string>([nodeId, ...neighbors]);
+    const highlightEdges = this.adjacencyEdges.get(nodeId) ?? new Set<string>();
 
-			if (highlight) {
-				edgeGraphics.alpha = Math.min(1.0, (attributes.opacity || 0.5) + 0.3);
-			} else {
-				edgeGraphics.alpha = attributes.opacity || 0.5;
-			}
-		});
-	}
+    // Nodes: dim others, scale hovered, glow
+    for (const [id, g] of this.nodeGraphics) {
+      if (!this.nodeOriginalAlpha.has(id)) this.nodeOriginalAlpha.set(id, g.alpha ?? 1);
+      if (highlightNodes.has(id)) {
+        g.alpha = 1.0;
+        if (id === nodeId) {
+          g.scale.set(1.12, 1.12);
+          let glow = this.nodeGlowFilters.get(id);
+          if (!glow) {
+            glow = new GlowFilter({ distance: 10, outerStrength: 2.0, color: accent, quality: 0.5 });
+            this.nodeGlowFilters.set(id, glow);
+          }
+          g.filters = [glow];
+        }
+      } else {
+        g.alpha = 0.15;
+      }
+    }
+
+    // Edges: dim others, glow highlighted
+    for (const [edgeId, eg] of this.edgeGraphics) {
+      if (!this.edgeOriginalAlpha.has(edgeId)) this.edgeOriginalAlpha.set(edgeId, eg.alpha ?? 1);
+      if (highlightEdges.has(edgeId)) {
+        eg.alpha = 1.0;
+        eg.filters = [new GlowFilter({ distance: 8, outerStrength: 1.8, color: accent, quality: 0.5 })];
+      } else {
+        eg.alpha = 0.1;
+        eg.filters = null as unknown as any;
+      }
+    }
+
+    // Labels: dim non-related labels as well
+    for (const [id, label] of this.labelTexts) {
+      if (!this.labelOriginalAlpha.has(id)) this.labelOriginalAlpha.set(id, label.alpha ?? 1);
+      label.alpha = highlightNodes.has(id) ? 1.0 : 0.15;
+    }
+
+    // Start pulses along highlighted edges
+    this.startPulses(nodeId, Array.from(highlightEdges));
+  }
+
+  private resetHoverVisuals() {
+    // Restore node alphas, scale, and filters
+    for (const [id, g] of this.nodeGraphics) {
+      const a = this.nodeOriginalAlpha.get(id) ?? 1.0;
+      g.alpha = a;
+      g.scale.set(1, 1);
+      g.filters = null as unknown as any;
+    }
+    this.nodeGlowFilters.clear();
+
+    // Restore edge alphas and filters
+    for (const [edgeId, eg] of this.edgeGraphics) {
+      const a = this.edgeOriginalAlpha.get(edgeId) ?? 1.0;
+      eg.alpha = a;
+      eg.filters = null as unknown as any;
+    }
+
+    // Restore label alphas
+    for (const [id, label] of this.labelTexts) {
+      const a = this.labelOriginalAlpha.get(id) ?? 1.0;
+      label.alpha = a;
+    }
+
+    // Remove pulses
+    this.stopPulses();
+  }
+
+  private startTicker() {
+    if (this.tickerActive) return;
+    this.tickerActive = true;
+    this.app.ticker.add(this.updateHoverAnimations);
+  }
+
+  private stopTicker() {
+    if (!this.tickerActive) return;
+    this.tickerActive = false;
+    this.app.ticker.remove(this.updateHoverAnimations);
+    this.animationPhase = 0;
+  }
+
+  private updateHoverAnimations = () => {
+    // Animate glow strength on hovered node
+    if (this.hoveredNode && this.nodeGlowFilters.has(this.hoveredNode)) {
+      const glow = this.nodeGlowFilters.get(this.hoveredNode)!;
+      this.animationPhase += 0.08;
+      const wobble = 1.5 + 1.0 * (0.5 + 0.5 * Math.sin(this.animationPhase));
+      (glow as any).outerStrength = wobble;
+    }
+
+    // Animate pulses
+    if (!this.currentGraph) return;
+    const now = performance.now();
+    for (const p of this.activePulses) {
+      const src = this.currentGraph.getNodeAttributes(p.source);
+      const tgt = this.currentGraph.getNodeAttributes(p.target);
+      const x1 = src.x || 0, y1 = src.y || 0;
+      const x2 = tgt.x || 0, y2 = tgt.y || 0;
+      const t = ((now - p.start) % p.duration) / p.duration;
+      const x = x1 + (x2 - x1) * t;
+      const y = y1 + (y2 - y1) * t;
+      p.graphic.position.set(x, y);
+      const fade = 0.4 + 0.6 * (1 - Math.abs(0.5 - t) * 2);
+      p.graphic.alpha = fade;
+    }
+  };
+
+  private startPulses(nodeId: string, edgeIds: string[]) {
+    if (!this.currentGraph) return;
+    const accent = this.getAccentColor();
+    const maxPulses = 20;
+    const ids = edgeIds.slice(0, maxPulses);
+    for (const edgeId of ids) {
+      const [source, target] = this.getEdgeEndpoints(edgeId);
+      if (!source || !target) continue;
+      const g = new Graphics();
+      g.circle(0, 0, 3);
+      g.fill({ color: accent });
+      g.alpha = 0.8;
+      this.pulsesContainer.addChild(g);
+      this.activePulses.push({ edgeId, graphic: g, start: performance.now(), duration: 600, source, target });
+    }
+  }
+
+  private stopPulses() {
+    for (const p of this.activePulses) {
+      p.graphic.destroy();
+    }
+    this.activePulses = [];
+  }
+
+  private buildAdjacency(graph: Graph) {
+    this.adjacencyNeighbors.clear();
+    this.adjacencyEdges.clear();
+    this.edgeOriginalAlpha.clear();
+    graph.forEachNode((nid) => {
+      this.adjacencyNeighbors.set(nid, new Set());
+      this.adjacencyEdges.set(nid, new Set());
+    });
+    graph.forEachEdge((edge, _attr, s, t) => {
+      this.adjacencyNeighbors.get(s)?.add(t);
+      this.adjacencyNeighbors.get(t)?.add(s);
+      this.adjacencyEdges.get(s)?.add(edge);
+      this.adjacencyEdges.get(t)?.add(edge);
+    });
+  }
+
+  private getEdgeEndpoints(edgeId: string): [string | null, string | null] {
+    if (!this.currentGraph) return [null, null];
+    try {
+      const s = this.currentGraph.source(edgeId) as string;
+      const t = this.currentGraph.target(edgeId) as string;
+      return [s, t];
+    } catch {
+      return [null, null];
+    }
+  }
+
+  private getAccentColor(): number {
+    const css = getComputedStyle(document.body).getPropertyValue('--interactive-accent')?.trim();
+    if (css) {
+      // Accept #RRGGBB or rgb(a)
+      if (css.startsWith('#')) {
+        const hex = css.replace('#', '').trim();
+        const num = Number.parseInt(hex.length === 3 ? hex.split('').map(c => c + c).join('') : hex, 16);
+        if (!Number.isNaN(num)) return num;
+      } else if (css.startsWith('rgb')) {
+        const m = css.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+        if (m) {
+          const r = Number(m[1])|0, g = Number(m[2])|0, b = Number(m[3])|0;
+          return (r << 16) + (g << 8) + b;
+        }
+      }
+    }
+    return 0x7c3aed; // fallback violet
+  }
+
+  private clearHoverState() {
+    this.hoveredNode = null;
+    this.nodeOriginalAlpha.clear();
+    this.edgeOriginalAlpha.clear();
+    this.stopPulses();
+    this.stopTicker();
+  }
 
 	// Pan and zoom methods
 	pan(deltaX: number, deltaY: number) {

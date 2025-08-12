@@ -3,6 +3,7 @@
   "workspaces": {
     "": {
       "dependencies": {
+        "@pixi/filter-glow": "^5.2.0",
         "bun-types": "^1.2.12",
         "graphology": "^0.25.4",
         "graphology-layout-forceatlas2": "^0.10.1",
@@ -183,6 +184,8 @@
     "@pixi/filter-displacement": ["@pixi/filter-displacement@7.2.4", "", { "peerDependencies": { "@pixi/core": "7.2.4" } }, "sha512-Simq3IBJKt7+Gvk4kK7OFkfoeYUMhNhIyATCdeT+Jkdkq5WV7pYnH5hqO0YW7eAHrgjV13yn6t4H/GC4+6LhEA=="],
 
     "@pixi/filter-fxaa": ["@pixi/filter-fxaa@7.2.4", "", { "peerDependencies": { "@pixi/core": "7.2.4" } }, "sha512-qzKjdL+Ih18uGTJLg8tT/H+YCsTeGkw2uF7lyKnw/lxGLJQhLWIhM95M9qSNgxbXyW1vp7SbG81a9aAEz2HAhA=="],
+
+    "@pixi/filter-glow": ["@pixi/filter-glow@5.2.1", "", { "peerDependencies": { "@pixi/core": "^7.0.0-X" } }, "sha512-94I4XePDF9yqqA6KQuhPSphEHPJ2lXfqJLn0Bes8VVdwft0Ianj1wALqjoSUeBWqiJbhjBEXGDNkRZhPHvY3Xg=="],
 
     "@pixi/filter-noise": ["@pixi/filter-noise@7.2.4", "", { "peerDependencies": { "@pixi/core": "7.2.4" } }, "sha512-QAU9Ybj2ZQrWM9ZEjTTC0iLnQcuyNoZNRinxSbg1G0yacpmsSb9wvV5ltIZ66+hfY+90+u2Nudt/v9g6pvOdGg=="],
 

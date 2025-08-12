@@ -25,6 +25,7 @@
 		"obsidian-typings": "^3.7.0",
 		"graphology": "^0.25.4",
 		"graphology-layout-forceatlas2": "^0.10.1",
-		"pixi.js": "^8.0.0"
+    "pixi.js": "^8.0.0",
+    "@pixi/filter-glow": "^5.2.0"
 	}
 }
