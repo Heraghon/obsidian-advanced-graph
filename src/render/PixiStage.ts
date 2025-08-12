@@ -550,18 +550,31 @@ export class PixiStage {
     }
   }
 
-  private startPulses(nodeId: string, edgeIds: string[]) {
+  private startPulses(hoverNodeId: string, edgeIds: string[]) {
     if (!this.currentGraph) return;
     const accent = this.getAccentColor();
     const maxPulses = 20;
     const ids = edgeIds.slice(0, maxPulses);
     for (const edgeId of ids) {
-      const [source, target] = this.getEdgeEndpoints(edgeId);
-      if (!source || !target) continue;
+      const [a, b] = this.getEdgeEndpoints(edgeId);
+      if (!a || !b) continue;
+      // Read directional counts from edge attributes
+      const attrs: any = this.currentGraph.getEdgeAttributes(a, b) || {};
+      const ab = Number(attrs.dirAB ?? 0);
+      const ba = Number(attrs.dirBA ?? 0);
+      // Determine preferred direction based on rule
+      let source = a, target = b;
+      if (ab > ba) { source = a; target = b; }
+      else if (ba > ab) { source = b; target = a; }
+      else {
+        // tie: prefer pulses toward hovered node
+        if (hoverNodeId === a) { source = b; target = a; }
+        else { source = a; target = b; }
+      }
       const g = new Graphics();
       g.circle(0, 0, 3);
       g.fill({ color: accent });
-      g.alpha = 0.8;
+      g.alpha = 0.9;
       this.pulsesContainer.addChild(g);
       this.activePulses.push({ edgeId, graphic: g, start: performance.now(), duration: 600, source, target });
     }

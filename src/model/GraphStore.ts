@@ -47,13 +47,15 @@ export class GraphStore {
 		}
 
 		// Add edges
-		for (const edge of data.edges) {
+    for (const edge of data.edges) {
 			if (this.graph.hasNode(edge.source) && this.graph.hasNode(edge.target)) {
 				this.graph.addEdge(edge.source, edge.target, {
 					occurrences: edge.occurrences,
 					weight: edge.weight,
 					thickness: this.calculateThickness(edge.occurrences),
 					opacity: this.calculateOpacity(edge.weight),
+          dirAB: (edge as any).dirAB ?? 0,
+          dirBA: (edge as any).dirBA ?? 0,
 				});
 			}
 		}

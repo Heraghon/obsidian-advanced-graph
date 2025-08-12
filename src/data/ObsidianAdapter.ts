@@ -19,6 +19,9 @@ export interface GraphEdge {
 	target: string;
 	occurrences: number;
 	weight: number;
+  // Directional link counts (source->target and target->source)
+  dirAB?: number;
+  dirBA?: number;
 }
 
 export interface GraphData {
@@ -40,7 +43,8 @@ export class ObsidianAdapter {
 	async buildGraph(): Promise<GraphData> {
 		const files = this.app.vault.getMarkdownFiles();
 		const nodes: GraphNode[] = [];
-		const edgeMap = new Map<string, number>(); // edge key -> occurrences
+    // Pair map: sorted pair key -> { a, b, ab, ba }
+    const pairMap = new Map<string, { a: string; b: string; ab: number; ba: number }>();
 		const backlinkCount = new Map<string, number>(); // file path -> backlink count
 
 		console.log(`Building graph from ${files.length} files...`);
@@ -50,33 +54,29 @@ export class ObsidianAdapter {
 			backlinkCount.set(file.path, 0);
 		}
 
-		// Process links and count occurrences
+    // Process links and count occurrences (directional)
 		for (const file of files) {
 			const cache = this.cache.getFileCache(file);
 			if (!cache?.links) continue;
 
-			const sourceFileName = file.basename;
-			const linkCounts = new Map<string, number>();
+      const sourcePath = file.path;
 
 			for (const link of cache.links) {
 				const targetFile = this.cache.getFirstLinkpathDest(link.link, file.path);
 				if (!targetFile) continue;
 
-				const targetFileName = targetFile.basename;
-				
 				// Count backlinks
 				const currentBacklinks = backlinkCount.get(targetFile.path) || 0;
 				backlinkCount.set(targetFile.path, currentBacklinks + 1);
 
-				// Count link occurrences between this pair
-				const connectionKey = this.getConnectionKey(file.path, targetFile.path);
-				linkCounts.set(connectionKey, (linkCounts.get(connectionKey) || 0) + 1);
+        // Count directional occurrence between this pair
+        const a = sourcePath < targetFile.path ? sourcePath : targetFile.path;
+        const b = sourcePath < targetFile.path ? targetFile.path : sourcePath;
+        const key = `${a}::${b}`;
+        if (!pairMap.has(key)) pairMap.set(key, { a, b, ab: 0, ba: 0 });
+        const rec = pairMap.get(key)!;
+        if (sourcePath === a && targetFile.path === b) rec.ab += 1; else rec.ba += 1;
 			}
-
-			// Add to global edge map
-			linkCounts.forEach((count, key) => {
-				edgeMap.set(key, count);
-			});
 		}
 
 		// Create nodes
@@ -96,19 +96,20 @@ export class ObsidianAdapter {
 			});
 		}
 
-		// Create edges
+    // Create edges (one per pair, store directional counts)
 		const edges: GraphEdge[] = [];
-		edgeMap.forEach((occurrences, key) => {
-			const [sourcePath, targetPath] = key.split('::');
-			
-			edges.push({
-				id: key,
-				source: sourcePath,
-				target: targetPath,
-				occurrences,
-				weight: this.calculateWeight(occurrences),
-			});
-		});
+    pairMap.forEach(({ a, b, ab, ba }, key) => {
+      const occurrences = ab + ba;
+      edges.push({
+        id: key,
+        source: a,
+        target: b,
+        occurrences,
+        weight: this.calculateWeight(occurrences),
+        dirAB: ab,
+        dirBA: ba,
+      });
+    });
 
 		console.log(`Built graph: ${nodes.length} nodes, ${edges.length} edges`);
 		console.log(`Top connected nodes:`, 
