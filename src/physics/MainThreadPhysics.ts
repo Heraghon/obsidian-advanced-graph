@@ -175,14 +175,23 @@ export class MainThreadPhysics {
       forceB.y -= fy;
     });
 
-    // Center force (uniform)
+    // Center force (uniform magnitude with near-origin dead zone ramp)
     if ((this.settings as any).centerForce > 0) {
       nodes.forEach((nodeId: string) => {
         const pos = this.graph!.getNodeAttributes(nodeId);
-        const distance = Math.sqrt((pos.x || 0) * (pos.x || 0) + (pos.y || 0) * (pos.y || 0)) || 0.01;
+        const x = (pos.x || 0);
+        const y = (pos.y || 0);
+        const distance = Math.hypot(x, y);
         const c = (this.settings as any).centerForce * speedMul;
-        const fx = -(pos.x || 0) * c / distance;
-        const fy = -(pos.y || 0) * c / distance;
+        const r0 = (this.settings as any).centerDeadZone ?? 8; // pixels
+        let fx = 0, fy = 0;
+        if (distance > 1e-6) {
+          // Ramp center force from 0 at origin to full magnitude by r0
+          const factor = Math.min(1, distance / Math.max(1e-6, r0));
+          const mag = c * factor;
+          fx = -(x / distance) * mag;
+          fy = -(y / distance) * mag;
+        }
         const force = forces.get(nodeId)!;
         force.x += fx;
         force.y += fy;
