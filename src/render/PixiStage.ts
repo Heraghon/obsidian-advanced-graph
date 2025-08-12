@@ -104,7 +104,9 @@ export class PixiStage {
 		// Get position
 		const x = attributes.x || 0;
 		const y = attributes.y || 0;
-		const radius = attributes.radius || 5;
+		const baseRadius = attributes.radius || 5;
+		const sizeScale = (this.settings.visual as any).sizeScaleFactor ?? 1.0;
+		const radius = baseRadius * sizeScale;
 		const color = attributes.color || 0x6366f1;
 
 		// Draw circle

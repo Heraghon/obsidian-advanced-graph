@@ -139,13 +139,24 @@ export class GraphController {
 		// Start physics simulation if enabled
 		if (this.settings.physics.enabled) {
 			try {
-				this.physicsEngine.initializeGraph(graphToRender).then(() => {
-					this.physicsEngine.updateSettings({
-						gravity: this.settings.physics.gravity,
-						scalingRatio: this.settings.physics.scalingRatio,
-						strongGravityMode: this.settings.physics.strongGravityMode,
-						barnesHutTheta: this.settings.physics.barnesHutTheta,
-					});
+                this.physicsEngine.initializeGraph(graphToRender).then(() => {
+                    this.physicsEngine.updateSettings({
+                        // renamed parameters
+                        centerForce: this.settings.physics.centerForce,
+                        repulsionStrength: this.settings.physics.repulsionStrength,
+                        strongGravityMode: this.settings.physics.strongGravityMode,
+                        barnesHutTheta: this.settings.physics.barnesHutTheta,
+                        // pass spring params
+                        linkLength: this.settings.physics.linkLength,
+                        linkForce: this.settings.physics.linkForce,
+                        // stabilization and speed knobs
+                        stabilizeOnOpen: this.settings.physics.stabilizeOnOpen,
+                        stabilizeDurationSec: this.settings.physics.stabilizeDurationSec,
+                        stabilizeSpeedMultiplier: this.settings.physics.stabilizeSpeedMultiplier,
+                        stabilizeIterationsPerFrame: this.settings.physics.stabilizeIterationsPerFrame,
+                        simulationSpeedMultiplier: this.settings.physics.simulationSpeedMultiplier,
+                        iterationsPerFrame: this.settings.physics.iterationsPerFrame,
+                    } as any);
 					this.physicsEngine.start();
 				}).catch((error) => {
 					console.warn('Physics engine failed to start:', error);
@@ -196,12 +207,20 @@ export class GraphController {
 		
 		// Update physics engine settings
 		if (this.physicsEngine) {
-			this.physicsEngine.updateSettings({
-				gravity: settings.physics.gravity,
-				scalingRatio: settings.physics.scalingRatio,
-				strongGravityMode: settings.physics.strongGravityMode,
-				barnesHutTheta: settings.physics.barnesHutTheta,
-			});
+            this.physicsEngine.updateSettings({
+                centerForce: settings.physics.centerForce,
+                repulsionStrength: settings.physics.repulsionStrength,
+                strongGravityMode: settings.physics.strongGravityMode,
+                barnesHutTheta: settings.physics.barnesHutTheta,
+                linkLength: settings.physics.linkLength,
+                linkForce: settings.physics.linkForce,
+                stabilizeOnOpen: settings.physics.stabilizeOnOpen,
+                stabilizeDurationSec: settings.physics.stabilizeDurationSec,
+                stabilizeSpeedMultiplier: settings.physics.stabilizeSpeedMultiplier,
+                stabilizeIterationsPerFrame: settings.physics.stabilizeIterationsPerFrame,
+                simulationSpeedMultiplier: settings.physics.simulationSpeedMultiplier,
+                iterationsPerFrame: settings.physics.iterationsPerFrame,
+            } as any);
 			// Start/stop physics based on toggle
 			if (settings.physics.enabled) {
 				this.physicsEngine.start();

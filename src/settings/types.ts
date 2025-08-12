@@ -1,24 +1,41 @@
 export interface AdvancedGraphSettings {
-	// Physics settings
-	physics: {
-		enabled: boolean;
-		gravity: number;
-		scalingRatio: number;
-		strongGravityMode: boolean;
-		barnesHutTheta: number;
-		
-		// Node mass mapping
-		nodeMassFunction: 'linear' | 'log' | 'sqrt';
-		nodeMassMultiplier: number;
-		nodeMassMin: number;
-		nodeMassMax: number;
-		
-		// Edge weight mapping
-		edgeWeightFunction: 'linear' | 'log' | 'sqrt';
-		edgeWeightMultiplier: number;
-		edgeWeightMin: number;
-		edgeWeightMax: number;
-	};
+    // Physics settings
+    physics: {
+        enabled: boolean;
+        // Centering force toward origin (was gravity)
+        centerForce: number;
+        // Repulsive force coefficient (was scalingRatio)
+        repulsionStrength: number;
+        strongGravityMode: boolean;
+        barnesHutTheta: number;
+        // Hub attraction scaling (user-advanced)
+        hubAttractionStrength?: number;
+        // Simulation speed and iterations
+        simulationSpeedMultiplier?: number;
+        iterationsPerFrame?: number;
+        // Stabilization behavior
+        stabilizeOnOpen?: boolean;
+        stabilizeDurationSec?: number;
+        stabilizeSpeedMultiplier?: number;
+        stabilizeIterationsPerFrame?: number;
+        // Edge spring controls
+        linkLength?: number;
+        linkForce?: number;
+        linkLengthMinLimit?: number;
+        linkLengthMaxLimit?: number;
+        
+        // Node mass mapping
+        nodeMassFunction: 'linear' | 'log' | 'sqrt';
+        nodeMassMultiplier: number;
+        nodeMassMin: number;
+        nodeMassMax: number;
+        
+        // Edge weight mapping
+        edgeWeightFunction: 'linear' | 'log' | 'sqrt';
+        edgeWeightMultiplier: number;
+        edgeWeightMin: number;
+        edgeWeightMax: number;
+    };
 	
 	// Visual settings
 	visual: {
@@ -28,6 +45,8 @@ export interface AdvancedGraphSettings {
 		nodeRadiusFunction: 'linear' | 'log' | 'sqrt';
 		nodeColorMode: 'folder' | 'tag' | 'backlinks';
 		nodeHaloIntensity: number;
+		// Size scale factor (user-facing)
+		sizeScaleFactor?: number;
 		
 		// Edge appearance
 		edgeThicknessMin: number;
@@ -70,23 +89,34 @@ export interface AdvancedGraphSettings {
 }
 
 export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
-	physics: {
-		enabled: true,
-		gravity: 0.1,
-		scalingRatio: 2.0,
-		strongGravityMode: false,
-		barnesHutTheta: 0.5,
-		
-		nodeMassFunction: 'log',
-		nodeMassMultiplier: 3.0,
-		nodeMassMin: 1.0,
-		nodeMassMax: 15.0,
-		
-		edgeWeightFunction: 'sqrt',
-		edgeWeightMultiplier: 1.5,
-		edgeWeightMin: 1.0,
-		edgeWeightMax: 10.0,
-	},
+    physics: {
+        enabled: true,
+        centerForce: 0.08,
+        repulsionStrength: 3.0,
+        strongGravityMode: false,
+        barnesHutTheta: 0.5,
+    hubAttractionStrength: 0.0,
+        simulationSpeedMultiplier: 1.0,
+        iterationsPerFrame: 1,
+        stabilizeOnOpen: true,
+        stabilizeDurationSec: 2.5,
+        stabilizeSpeedMultiplier: 3.0,
+        stabilizeIterationsPerFrame: 5,
+        linkLength: 150,
+        linkForce: 1.0,
+        linkLengthMinLimit: 50,
+        linkLengthMaxLimit: 400,
+        
+        nodeMassFunction: 'log',
+        nodeMassMultiplier: 3.0,
+        nodeMassMin: 1.0,
+        nodeMassMax: 15.0,
+        
+        edgeWeightFunction: 'sqrt',
+        edgeWeightMultiplier: 1.5,
+        edgeWeightMin: 1.0,
+        edgeWeightMax: 10.0,
+    },
 	
 	visual: {
 		nodeRadiusMin: 3.0,
@@ -94,6 +124,7 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
 		nodeRadiusFunction: 'sqrt',
 		nodeColorMode: 'folder',
 		nodeHaloIntensity: 0.3,
+    sizeScaleFactor: 1.0,
 		
 		edgeThicknessMin: 0.5,
 		edgeThicknessMax: 3.0,

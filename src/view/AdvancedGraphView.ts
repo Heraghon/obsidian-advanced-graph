@@ -39,7 +39,7 @@ export class AdvancedGraphView extends ItemView {
 		console.log('Opening Advanced Graph View');
 
 		// Initialize the graph data adapter
-		this.adapter = new ObsidianAdapter(this.app);
+		this.adapter = new ObsidianAdapter(this.app, this.plugin.settings);
 		
 		// Initialize the graph store
 		this.graphStore = new GraphStore();
@@ -177,7 +177,7 @@ export class AdvancedGraphView extends ItemView {
 		});
 		gear.style.marginLeft = '4px';
 
-		const panel = this.containerEl.createEl('div', { cls: 'advanced-graph-options' });
+        const panel = this.containerEl.createEl('div', { cls: 'advanced-graph-options' });
 		Object.assign(panel.style, {
 			position: 'absolute',
 			top: '40px',
@@ -194,8 +194,17 @@ export class AdvancedGraphView extends ItemView {
 			minWidth: '180px',
 		});
 
-		// Labels toggle
-		const labelsRow = panel.createEl('label');
+        // Sections
+        const displayHeader = panel.createEl('button', { text: 'Display' });
+        Object.assign(displayHeader.style, { fontWeight: 'bold', marginTop: '4px', textAlign: 'left' });
+        const displaySection = panel.createEl('div');
+        Object.assign(displaySection.style, { display: 'none', flexDirection: 'column', gap: '6px' });
+        displayHeader.onclick = () => {
+            displaySection.style.display = displaySection.style.display === 'none' ? 'flex' : 'none';
+        };
+
+        // Labels toggle
+        const labelsRow = displaySection.createEl('label');
 		labelsRow.textContent = 'Show labels ';
 		const labelsToggle = labelsRow.createEl('input', { attr: { type: 'checkbox' } }) as HTMLInputElement;
 		labelsToggle.checked = this.plugin.settings.visual.showLabels;
@@ -205,8 +214,16 @@ export class AdvancedGraphView extends ItemView {
 			this.updateSettings();
 		});
 
-		// Physics toggle
-		const physicsRow = panel.createEl('label');
+        const forcesHeader = panel.createEl('button', { text: 'Forces' });
+        Object.assign(forcesHeader.style, { fontWeight: 'bold', marginTop: '8px', textAlign: 'left' });
+        const forcesSection = panel.createEl('div');
+        Object.assign(forcesSection.style, { display: 'none', flexDirection: 'column', gap: '6px' });
+        forcesHeader.onclick = () => {
+            forcesSection.style.display = forcesSection.style.display === 'none' ? 'flex' : 'none';
+        };
+
+        // Physics toggle
+        const physicsRow = forcesSection.createEl('label');
 		physicsRow.textContent = 'Enable physics ';
 		const physicsToggle = physicsRow.createEl('input', { attr: { type: 'checkbox' } }) as HTMLInputElement;
 		physicsToggle.checked = this.plugin.settings.physics.enabled;
@@ -215,6 +232,114 @@ export class AdvancedGraphView extends ItemView {
 			await this.plugin.saveSettings();
 			this.updateSettings();
 		});
+
+		// Stabilize toggle (graph-level)
+        const stabilizeRow = forcesSection.createEl('label');
+		stabilizeRow.textContent = 'Stabilize on open ';
+		const stabilizeToggle = stabilizeRow.createEl('input', { attr: { type: 'checkbox' } }) as HTMLInputElement;
+		stabilizeToggle.checked = !!this.plugin.settings.physics.stabilizeOnOpen;
+		stabilizeToggle.addEventListener('change', async () => {
+			this.plugin.settings.physics.stabilizeOnOpen = stabilizeToggle.checked;
+			await this.plugin.saveSettings();
+		});
+
+        // (Removed) Max link length: replaced by link length + link force
+
+        // Mass scale factor (user-facing) - number input
+        const massRow = forcesSection.createEl('label');
+        massRow.createSpan({ text: 'Mass scale ' });
+        const massInput = massRow.createEl('input', { attr: { type: 'number', step: '0.1' } }) as HTMLInputElement;
+        massInput.value = String(this.plugin.settings.physics.nodeMassMultiplier ?? 1.0);
+        const commitMass = async () => {
+            const val = parseFloat(massInput.value);
+            if (!Number.isNaN(val)) {
+                this.plugin.settings.physics.nodeMassMultiplier = val;
+                await this.plugin.saveSettings();
+                await this.refresh();
+            }
+        };
+        massInput.addEventListener('change', commitMass);
+        massInput.addEventListener('blur', commitMass);
+
+        // Size scale factor (user-facing) - number input
+        const sizeRow = displaySection.createEl('label');
+        sizeRow.createSpan({ text: 'Size scale ' });
+        const sizeInput = sizeRow.createEl('input', { attr: { type: 'number', step: '0.1' } }) as HTMLInputElement;
+        sizeInput.value = String(this.plugin.settings.visual.sizeScaleFactor ?? 1.0);
+        const commitSize = async () => {
+            const val = parseFloat(sizeInput.value);
+            if (!Number.isNaN(val)) {
+                this.plugin.settings.visual.sizeScaleFactor = val;
+                await this.plugin.saveSettings();
+                this.updateSettings();
+            }
+        };
+        sizeInput.addEventListener('change', commitSize);
+        sizeInput.addEventListener('blur', commitSize);
+
+        // Repulsive force coefficient - number input
+        const repulseRow = forcesSection.createEl('label');
+        repulseRow.createSpan({ text: 'Repulsion ' });
+        const repulseInput = repulseRow.createEl('input', { attr: { type: 'number', step: '0.1' } }) as HTMLInputElement;
+        repulseInput.value = String(this.plugin.settings.physics.repulsionStrength ?? 2.0);
+        const commitRepulse = async () => {
+            const val = parseFloat(repulseInput.value);
+            if (!Number.isNaN(val)) {
+                this.plugin.settings.physics.repulsionStrength = val;
+                await this.plugin.saveSettings();
+                this.updateSettings();
+            }
+        };
+        repulseInput.addEventListener('change', commitRepulse);
+        repulseInput.addEventListener('blur', commitRepulse);
+
+        // Link length (rest length) - number input
+        const linkLenRow = forcesSection.createEl('label');
+        linkLenRow.createSpan({ text: 'Link length ' });
+        const linkLenInput = linkLenRow.createEl('input', { attr: { type: 'number', step: '1' } }) as HTMLInputElement;
+        linkLenInput.value = String(this.plugin.settings.physics.linkLength ?? 150);
+        const commitLinkLen = async () => {
+            const val = parseFloat(linkLenInput.value);
+            if (!Number.isNaN(val)) {
+                this.plugin.settings.physics.linkLength = val;
+                await this.plugin.saveSettings();
+                this.updateSettings();
+            }
+        };
+        linkLenInput.addEventListener('change', commitLinkLen);
+        linkLenInput.addEventListener('blur', commitLinkLen);
+
+        // Link force (spring coefficient) - number input
+        const linkKRow = forcesSection.createEl('label');
+        linkKRow.createSpan({ text: 'Link force ' });
+        const linkKInput = linkKRow.createEl('input', { attr: { type: 'number', step: '0.1' } }) as HTMLInputElement;
+        linkKInput.value = String(this.plugin.settings.physics.linkForce ?? 1.0);
+        const commitLinkK = async () => {
+            const val = parseFloat(linkKInput.value);
+            if (!Number.isNaN(val)) {
+                this.plugin.settings.physics.linkForce = val;
+                await this.plugin.saveSettings();
+                this.updateSettings();
+            }
+        };
+        linkKInput.addEventListener('change', commitLinkK);
+        linkKInput.addEventListener('blur', commitLinkK);
+
+        // Center force - number input
+        const centerRow = forcesSection.createEl('label');
+        centerRow.createSpan({ text: 'Center force ' });
+        const centerInput = centerRow.createEl('input', { attr: { type: 'number', step: '0.01' } }) as HTMLInputElement;
+        centerInput.value = String(this.plugin.settings.physics.centerForce ?? 0.08);
+        const commitCenter = async () => {
+            const val = parseFloat(centerInput.value);
+            if (!Number.isNaN(val)) {
+                this.plugin.settings.physics.centerForce = val;
+                await this.plugin.saveSettings();
+                this.updateSettings();
+            }
+        };
+        centerInput.addEventListener('change', commitCenter);
+        centerInput.addEventListener('blur', commitCenter);
 
 		// Refresh button
 		const refreshBtn = panel.createEl('button', { text: 'Refresh graph' });

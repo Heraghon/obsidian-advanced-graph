@@ -1,4 +1,5 @@
 import { App, TFile, CachedMetadata, MetadataCache } from 'obsidian';
+import { AdvancedGraphSettings } from '../settings/types';
 
 export interface GraphNode {
 	id: string;
@@ -28,11 +29,13 @@ export interface GraphData {
 export class ObsidianAdapter {
 	private app: App;
 	private cache: MetadataCache;
+    private settings: AdvancedGraphSettings;
 
-	constructor(app: App) {
-		this.app = app;
-		this.cache = app.metadataCache;
-	}
+    constructor(app: App, settings: AdvancedGraphSettings) {
+        this.app = app;
+        this.cache = app.metadataCache;
+        this.settings = settings;
+    }
 
 	async buildGraph(): Promise<GraphData> {
 		const files = this.app.vault.getMarkdownFiles();
@@ -135,12 +138,15 @@ export class ObsidianAdapter {
 		return filePath.substring(0, lastSlash);
 	}
 
-	private calculateMass(backlinks: number): number {
-		// mass = 1 + k * log(1 + backlinks), clamped
-		const k = 3.0;
-		const mass = 1 + k * Math.log(1 + backlinks);
-		return Math.max(1.0, Math.min(15.0, mass));
-	}
+    private calculateMass(backlinks: number): number {
+        // Base mapping: 1 + k * log(1 + backlinks)
+        const baseK = 3.0;
+        const base = 1 + baseK * Math.log(1 + backlinks);
+        // User scale factor from settings
+        const scale = this.settings.physics.nodeMassMultiplier || 1.0;
+        const scaled = base * scale;
+        return Math.max(1.0, Math.min(15.0, scaled));
+    }
 
 	private calculateWeight(occurrences: number): number {
 		// weight = 1 + α * sqrt(occurrences)

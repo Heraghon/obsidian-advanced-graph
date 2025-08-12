@@ -37,9 +37,11 @@ export class GraphStore {
 				this.graph.setNodeAttribute(node.id, 'y', savedPos.y);
 				this.graph.setNodeAttribute(node.id, 'pinned', savedPos.pinned);
 			} else {
-				// Random initial position
-				this.graph.setNodeAttribute(node.id, 'x', (Math.random() - 0.5) * 1000);
-				this.graph.setNodeAttribute(node.id, 'y', (Math.random() - 0.5) * 1000);
+				// Random initial position scaled by mass so heavier nodes start closer to center
+				const mass = node.mass || 1;
+				const radius = 800 / Math.sqrt(mass);
+				this.graph.setNodeAttribute(node.id, 'x', (Math.random() - 0.5) * radius);
+				this.graph.setNodeAttribute(node.id, 'y', (Math.random() - 0.5) * radius);
 				this.graph.setNodeAttribute(node.id, 'pinned', false);
 			}
 		}

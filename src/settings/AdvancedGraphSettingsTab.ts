@@ -40,18 +40,18 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 					this.updateGraphViews();
 				}));
 
-		new Setting(containerEl)
-			.setName('Gravity')
-			.setDesc('Global gravity force (0.0 - 1.0)')
-			.addSlider(slider => slider
-				.setLimits(0, 1, 0.01)
-				.setValue(this.plugin.settings.physics.gravity)
-				.setDynamicTooltip()
-				.onChange(async (value) => {
-					this.plugin.settings.physics.gravity = value;
-					await this.plugin.saveSettings();
-					this.updateGraphViews();
-				}));
+        new Setting(containerEl)
+            .setName('Center force')
+            .setDesc('Uniform pull toward center (0.0 - 1.0)')
+            .addSlider(slider => slider
+                .setLimits(0, 1, 0.01)
+                .setValue(this.plugin.settings.physics.centerForce)
+                .setDynamicTooltip()
+                .onChange(async (value) => {
+                    this.plugin.settings.physics.centerForce = value;
+                    await this.plugin.saveSettings();
+                    this.updateGraphViews();
+                }));
 
 		new Setting(containerEl)
 			.setName('Node Mass Function')
@@ -104,6 +104,19 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 				}));
 
 		new Setting(containerEl)
+			.setName('Size Scale Factor')
+			.setDesc('Scales rendered node sizes (0.5 - 3.0)')
+			.addSlider(slider => slider
+				.setLimits(0.5, 3.0, 0.1)
+				.setValue(this.plugin.settings.visual.sizeScaleFactor ?? 1.0)
+				.setDynamicTooltip()
+				.onChange(async (value) => {
+					this.plugin.settings.visual.sizeScaleFactor = value;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
 			.setName('Edge Thickness Min')
 			.setDesc('Minimum edge thickness')
 			.addSlider(slider => slider
@@ -114,6 +127,20 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 					this.plugin.settings.visual.edgeThicknessMin = value;
 					await this.plugin.saveSettings();
 				}));
+
+		// Repulsion (renamed from scalingRatio)
+		new Setting(containerEl)
+            .setName('Repulsion strength')
+            .setDesc('Controls how strongly nodes push each other apart')
+            .addSlider(slider => slider
+                .setLimits(0.5, 5, 0.1)
+                .setValue(this.plugin.settings.physics.repulsionStrength)
+                .setDynamicTooltip()
+                .onChange(async (value) => {
+                    this.plugin.settings.physics.repulsionStrength = value;
+                    await this.plugin.saveSettings();
+                    this.updateGraphViews();
+                }));
 
 		new Setting(containerEl)
 			.setName('Edge Thickness Max')
@@ -128,6 +155,54 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 				}));
 
 		// Local Graph section
+		// Advanced section
+		containerEl.createEl('h2', { text: 'Advanced' });
+
+		new Setting(containerEl)
+			.setName('Mass Scale Factor')
+			.setDesc('Scales node mass derived from backlinks (affects inertia)')
+			.addSlider(slider => slider
+				.setLimits(0.5, 3.0, 0.1)
+				.setValue(this.plugin.settings.physics.nodeMassMultiplier)
+				.setDynamicTooltip()
+				.onChange(async (value) => {
+					this.plugin.settings.physics.nodeMassMultiplier = value;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
+			.setName('Hub Attraction Strength')
+			.setDesc('Increase edge attraction near high-mass nodes (0 = off)')
+			.addSlider(slider => slider
+				.setLimits(0.0, 1.0, 0.05)
+				.setValue(this.plugin.settings.physics.hubAttractionStrength ?? 0)
+				.setDynamicTooltip()
+				.onChange(async (value) => {
+					this.plugin.settings.physics.hubAttractionStrength = value;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
+			.setName('Link length slider bounds')
+			.setDesc('Minimum and maximum allowed values for the in-graph “Max link length” slider')
+			.addText(text => text
+				.setPlaceholder('Min (e.g., 50)')
+				.setValue(String(this.plugin.settings.physics.linkLengthMinLimit ?? 50))
+				.onChange(async (value) => {
+					const n = Number(value);
+					if (!Number.isNaN(n)) this.plugin.settings.physics.linkLengthMinLimit = n;
+					await this.plugin.saveSettings();
+				}))
+			.addText(text => text
+				.setPlaceholder('Max (e.g., 400)')
+				.setValue(String(this.plugin.settings.physics.linkLengthMaxLimit ?? 400))
+				.onChange(async (value) => {
+					const n = Number(value);
+					if (!Number.isNaN(n)) this.plugin.settings.physics.linkLengthMaxLimit = n;
+					await this.plugin.saveSettings();
+				}));
 		containerEl.createEl('h2', { text: 'Local Graph' });
 
 		new Setting(containerEl)
