@@ -1,5 +1,4 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
-import { GlowFilter } from '@pixi/filter-glow';
 import { Graph } from 'graphology';
 import { AdvancedGraphSettings } from '../settings/types';
 
@@ -31,10 +30,15 @@ export class PixiStage {
   private adjacencyEdges = new Map<string, Set<string>>();
   private nodeOriginalAlpha = new Map<string, number>();
   private edgeOriginalAlpha = new Map<string, number>();
-  private nodeGlowFilters = new Map<string, GlowFilter>();
+  private hoverHalo: Graphics | null = null;
   private activePulses: Array<{ edgeId: string; graphic: Graphics; start: number; duration: number; source: string; target: string }>= [];
   private animationPhase: number = 0;
   private tickerActive: boolean = false;
+  // Hover animation state
+  private hoverProgress: number = 0; // 0..1
+  private hoverDir: 1 | -1 = 1;
+  private hoverStart: number = 0;
+  private readonly hoverDurationMs: number = 500;
 	
 	constructor(app: Application, settings: AdvancedGraphSettings) {
 		this.app = app;
@@ -59,12 +63,12 @@ export class PixiStage {
     this.pulsesContainer = new Container();
     this.pulsesContainer.eventMode = 'none';
     this.worldContainer.addChild(this.pulsesContainer);
-    this.worldContainer.addChild(this.nodesContainer);
+		this.worldContainer.addChild(this.nodesContainer);
 		this.worldContainer.addChild(this.labelsContainer);
 
 		// Only nodes should capture pointer events; edges/labels must not block background panning
 		this.edgesContainer.eventMode = 'none';
-		this.labelsContainer.eventMode = 'none';
+    this.labelsContainer.eventMode = 'none';
 
 		// World container is manipulated (pan/zoom) but doesn't need its own hit area
 		this.worldContainer.eventMode = 'passive';
@@ -88,7 +92,7 @@ export class PixiStage {
 	renderGraph(graph: Graph) {
 		console.log('Rendering graph with PixiJS...');
 		
-    // Store current graph reference
+		// Store current graph reference
 		this.currentGraph = graph;
 		
     // Clear existing graphics and hover state
@@ -270,15 +274,12 @@ export class PixiStage {
 		let dragStart = { x: 0, y: 0 };
 
 		graphics.on('pointerover', () => {
-			this.hoveredNode = nodeId;
-			this.updateNodeHover(nodeId, true);
+			if (this.isDragging) return;
+			this.startHover(nodeId);
 		});
 
 		graphics.on('pointerout', () => {
-			if (this.hoveredNode === nodeId) {
-				this.hoveredNode = null;
-				this.updateNodeHover(nodeId, false);
-			}
+			this.startUnhover();
 		});
 
 		graphics.on('pointerdown', (event) => {
@@ -287,6 +288,8 @@ export class PixiStage {
 			this.draggedNode = nodeId;
 			dragStart = { x: event.global.x, y: event.global.y };
 			graphics.alpha = 0.8;
+			// suppress hover while dragging
+			this.startUnhover();
 		});
 
 		graphics.on('pointermove', (event) => {
@@ -327,25 +330,38 @@ export class PixiStage {
 		});
 	}
 
+  // Legacy handler kept for compatibility if called elsewhere
 	private updateNodeHover(nodeId: string, isHovered: boolean) {
-		const graphics = this.nodeGraphics.get(nodeId);
-		if (!graphics) return;
+    if (isHovered) this.startHover(nodeId);
+    else this.startUnhover();
+  }
 
-		if (isHovered) {
-      if (this.isDragging) return;
-      this.hoveredNode = nodeId;
-      this.applyHoverVisuals(nodeId);
-      this.startTicker();
-		} else {
-      // Always clear hover when pointer leaves this node
-      this.hoveredNode = null;
-      this.resetHoverVisuals();
-      this.stopTicker();
-		}
-	}
+  private startHover(nodeId: string) {
+    if (!this.currentGraph) return;
+    this.hoveredNode = nodeId;
+    this.hoverDir = 1;
+    this.hoverStart = performance.now();
+    this.hoverProgress = 0;
+    this.prepareHoverOverlays(nodeId);
+    const highlightEdges = Array.from(this.adjacencyEdges.get(nodeId) ?? []);
+    this.startPulses(nodeId, highlightEdges);
+    this.startTicker();
+  }
+
+  private startUnhover() {
+    if (!this.hoveredNode) return;
+    this.hoverDir = -1;
+    this.hoverStart = performance.now();
+    this.startTicker();
+  }
+
+  private prepareHoverOverlays(nodeId: string) {}
+
+  // No-op after removing overlay layer
+  private clearHighlightEdges() {}
 
   private applyHoverVisuals(nodeId: string) {
-    if (!this.currentGraph) return;
+		if (!this.currentGraph) return;
     const accent = this.getAccentColor();
 
     // Compute highlight sets
@@ -378,7 +394,7 @@ export class PixiStage {
       if (highlightEdges.has(edgeId)) {
         eg.alpha = 1.0;
         eg.filters = [new GlowFilter({ distance: 8, outerStrength: 1.8, color: accent, quality: 0.5 })];
-      } else {
+			} else {
         eg.alpha = 0.1;
         eg.filters = null as unknown as any;
       }
@@ -400,15 +416,19 @@ export class PixiStage {
       const a = this.nodeOriginalAlpha.get(id) ?? 1.0;
       g.alpha = a;
       g.scale.set(1, 1);
-      g.filters = null as unknown as any;
+      try { (g as any).filters = null; } catch {}
     }
-    this.nodeGlowFilters.clear();
+    // Clear halo
+    if (this.hoverHalo) {
+      try { this.hoverHalo.destroy(); } catch {}
+      this.hoverHalo = null;
+    }
 
     // Restore edge alphas and filters
     for (const [edgeId, eg] of this.edgeGraphics) {
       const a = this.edgeOriginalAlpha.get(edgeId) ?? 1.0;
       eg.alpha = a;
-      eg.filters = null as unknown as any;
+      try { (eg as any).filters = null; } catch {}
     }
 
     // Restore label alphas
@@ -435,17 +455,27 @@ export class PixiStage {
   }
 
   private updateHoverAnimations = () => {
-    // Animate glow strength on hovered node
-    if (this.hoveredNode && this.nodeGlowFilters.has(this.hoveredNode)) {
-      const glow = this.nodeGlowFilters.get(this.hoveredNode)!;
+    const now = performance.now();
+    const elapsed = Math.min(1, (now - this.hoverStart) / this.hoverDurationMs);
+    this.hoverProgress = this.hoverDir === 1 ? elapsed : 1 - elapsed;
+    const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+    const progress = ease(this.hoverProgress);
+
+    if (this.hoveredNode) this.applyHoverFrame(this.hoveredNode, progress);
+
+    // Halo pulse radius/alpha if present
+    if (this.hoverHalo && this.hoveredNode) {
       this.animationPhase += 0.08;
-      const wobble = 1.5 + 1.0 * (0.5 + 0.5 * Math.sin(this.animationPhase));
-      (glow as any).outerStrength = wobble;
+      const pulse = 0.5 + 0.5 * Math.sin(this.animationPhase);
+      const baseRadius = 14;
+      const r = baseRadius + pulse * 6;
+      this.hoverHalo.clear();
+      this.hoverHalo.circle(0, 0, r);
+      this.hoverHalo.stroke({ color: 0xffffff, alpha: 0.25 * progress, width: 1 });
     }
 
     // Animate pulses
     if (!this.currentGraph) return;
-    const now = performance.now();
     for (const p of this.activePulses) {
       const src = this.currentGraph.getNodeAttributes(p.source);
       const tgt = this.currentGraph.getNodeAttributes(p.target);
@@ -455,10 +485,70 @@ export class PixiStage {
       const x = x1 + (x2 - x1) * t;
       const y = y1 + (y2 - y1) * t;
       p.graphic.position.set(x, y);
-      const fade = 0.4 + 0.6 * (1 - Math.abs(0.5 - t) * 2);
+      const fade = (0.3 + 0.7 * (1 - Math.abs(0.5 - t) * 2)) * progress;
       p.graphic.alpha = fade;
     }
+
+    if (elapsed >= 1 && this.hoverDir === -1) {
+      this.finishUnhover();
+    }
   };
+
+  private finishUnhover() {
+    this.hoveredNode = null;
+    this.resetHoverVisuals();
+    this.stopTicker();
+  }
+
+  private applyHoverFrame(nodeId: string, progress: number) {
+    if (!this.currentGraph) return;
+    const accent = this.getAccentColor();
+    const neighbors = this.adjacencyNeighbors.get(nodeId) ?? new Set<string>();
+    const highlightNodes = new Set<string>([nodeId, ...neighbors]);
+
+    // Nodes and labels alpha + hovered node scale/glow
+    for (const [id, g] of this.nodeGraphics) {
+      if (!this.nodeOriginalAlpha.has(id)) this.nodeOriginalAlpha.set(id, g.alpha ?? 1);
+      const base = this.nodeOriginalAlpha.get(id) ?? 1;
+      const target = highlightNodes.has(id) ? 1.0 : 0.15;
+      g.alpha = base + (target - base) * progress;
+      if (id === nodeId) {
+        const scale = 1 + (1.12 - 1) * progress;
+        g.scale.set(scale, scale);
+        // no glow filter; emphasize via scale/alpha only
+      }
+    }
+    for (const [id, label] of this.labelTexts) {
+      if (!this.labelOriginalAlpha.has(id)) this.labelOriginalAlpha.set(id, label.alpha ?? 1);
+      const base = this.labelOriginalAlpha.get(id) ?? 1;
+      const target = highlightNodes.has(id) ? 1.0 : 0.15;
+      label.alpha = base + (target - base) * progress;
+    }
+
+    // Restyle edges in place: related -> purple; unrelated -> dimmed
+    const highlightEdges = this.adjacencyEdges.get(nodeId) ?? new Set<string>();
+    for (const [edgeId, eg] of this.edgeGraphics) {
+      try {
+        const s = this.currentGraph!.source(edgeId) as string;
+        const t = this.currentGraph!.target(edgeId) as string;
+        const sa = this.currentGraph!.getNodeAttributes(s);
+        const ta = this.currentGraph!.getNodeAttributes(t);
+        const attrs: any = this.currentGraph!.getEdgeAttributes(edgeId) || {};
+        const width = attrs.thickness || 1;
+        eg.clear();
+        eg.moveTo(sa.x || 0, sa.y || 0);
+        eg.lineTo(ta.x || 0, ta.y || 0);
+        if (highlightEdges.has(edgeId)) {
+          eg.stroke({ color: accent, width, alpha: 0.95 });
+        } else {
+          const baseA = this.edgeOriginalAlpha.get(edgeId) ?? 0.5;
+          const dim = 0.1;
+          const a = baseA + (dim - baseA) * progress;
+          eg.stroke({ color: 0x64748b, width, alpha: a });
+        }
+      } catch {}
+    }
+  }
 
   private startPulses(nodeId: string, edgeIds: string[]) {
     if (!this.currentGraph) return;
@@ -514,17 +604,18 @@ export class PixiStage {
   private getAccentColor(): number {
     const css = getComputedStyle(document.body).getPropertyValue('--interactive-accent')?.trim();
     if (css) {
-      // Accept #RRGGBB or rgb(a)
+      // Hex #RRGGBB or #RGB
       if (css.startsWith('#')) {
         const hex = css.replace('#', '').trim();
-        const num = Number.parseInt(hex.length === 3 ? hex.split('').map(c => c + c).join('') : hex, 16);
+        const full = hex.length === 3 ? hex.split('').map(c => c + c).join('') : hex;
+        const num = Number.parseInt(full, 16);
         if (!Number.isNaN(num)) return num;
-      } else if (css.startsWith('rgb')) {
-        const m = css.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
-        if (m) {
-          const r = Number(m[1])|0, g = Number(m[2])|0, b = Number(m[3])|0;
-          return (r << 16) + (g << 8) + b;
-        }
+      }
+      // rgb/rgba(r,g,b,...)
+      const m = css.match(/rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+      if (m) {
+        const r = Number(m[1])|0, g = Number(m[2])|0, b = Number(m[3])|0;
+        return (r << 16) + (g << 8) + b;
       }
     }
     return 0x7c3aed; // fallback violet
@@ -534,8 +625,11 @@ export class PixiStage {
     this.hoveredNode = null;
     this.nodeOriginalAlpha.clear();
     this.edgeOriginalAlpha.clear();
+    this.labelOriginalAlpha.clear();
+    this.clearHighlightEdges();
     this.stopPulses();
     this.stopTicker();
+    this.hoverProgress = 0;
   }
 
 	// Pan and zoom methods
