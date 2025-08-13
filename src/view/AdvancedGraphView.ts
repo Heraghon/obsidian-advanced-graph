@@ -223,6 +223,8 @@ export class AdvancedGraphView extends ItemView {
             forcesSection.style.display = forcesSection.style.display === 'none' ? 'flex' : 'none';
         };
 
+        // (Removed) Adaptive link strength toggle from graph menu (available in plugin settings)
+
 		// Mass attraction toggle (graph-level)
 		const massAttrRow = forcesSection.createEl('label');
 		massAttrRow.textContent = 'Mass attraction ';

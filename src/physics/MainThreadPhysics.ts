@@ -154,17 +154,33 @@ export class MainThreadPhysics {
       }
     }
 
-    // Attractive forces (one-way spring model)
+    // Attractive forces (one-way spring model) with adaptive link strength
+    const adaptiveLinks = !!(this.settings as any).adaptiveLinkStrengthEnabled;
     this.graph.forEachEdge((edge: any, attributes: any, source: string, target: string) => {
       const posA = this.graph!.getNodeAttributes(source);
       const posB = this.graph!.getNodeAttributes(target);
       const dx = (posB.x || 0) - (posA.x || 0);
       const dy = (posB.y || 0) - (posA.y || 0);
       const distance = Math.sqrt(dx * dx + dy * dy) || 0.01;
-    const d0 = (this.settings as any).linkLength ?? 150;
-    const k = (this.settings as any).linkForce ?? 1.0;
-    const stretch = Math.max(0, distance - d0);
-    const attraction = k * stretch * speedMul;
+      const d0Base = (this.settings as any).linkLength ?? 150;
+      const kBase = (this.settings as any).linkForce ?? 1.0;
+
+      let kEff = kBase;
+      let d0Eff = d0Base;
+      if (adaptiveLinks) {
+        // Linear scaling with reference count (occurrences). Ensure 1-ref links are weaker than baseline.
+        const occurrences = Math.max(1, Number(attributes?.occurrences ?? 1));
+        const perRefScale = 0.5; // 1 reference -> 0.5x baseline; 2 -> 1x; linear after
+        kEff = kBase * perRefScale * occurrences;
+        d0Eff = d0Base;
+      }
+
+      const stretch = Math.max(0, distance - d0Eff);
+      let attraction = kEff * stretch * speedMul;
+      // Optional per-edge cap to avoid dominance
+      const Fmax = 1e4; // conservative cap
+      if (attraction > Fmax) attraction = Fmax;
+
       const fx = (dx / distance) * attraction;
       const fy = (dy / distance) * attraction;
       const forceA = forces.get(source)!;
@@ -309,7 +325,8 @@ export class MainThreadPhysics {
     nodes.forEach((nodeId: string) => {
       const pos = this.graph!.getNodeAttributes(nodeId);
       const force = forces.get(nodeId)!;
-      const damping = 0.9;
+      // Slightly higher damping when adaptive links are enabled to reduce jitter
+      const damping = (this.settings as any).adaptiveLinkStrengthEnabled ? 0.92 : 0.9;
       const timeStep = dt;
       const oldX = pos.x || 0;
       const oldY = pos.y || 0;

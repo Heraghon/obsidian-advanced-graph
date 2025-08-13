@@ -149,6 +149,7 @@ export class GraphController {
                         // pass spring params
                         linkLength: this.settings.physics.linkLength,
                         linkForce: this.settings.physics.linkForce,
+                        adaptiveLinkStrengthEnabled: this.settings.physics.adaptiveLinkStrengthEnabled,
                         // stabilization and speed knobs
                         stabilizeOnOpen: this.settings.physics.stabilizeOnOpen,
                         stabilizeDurationSec: this.settings.physics.stabilizeDurationSec,
@@ -222,6 +223,7 @@ export class GraphController {
                 barnesHutTheta: settings.physics.barnesHutTheta,
                 linkLength: settings.physics.linkLength,
                 linkForce: settings.physics.linkForce,
+                adaptiveLinkStrengthEnabled: settings.physics.adaptiveLinkStrengthEnabled,
                 stabilizeOnOpen: settings.physics.stabilizeOnOpen,
                 stabilizeDurationSec: settings.physics.stabilizeDurationSec,
                 stabilizeSpeedMultiplier: settings.physics.stabilizeSpeedMultiplier,

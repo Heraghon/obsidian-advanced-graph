@@ -143,6 +143,17 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
                 }));
 
 		new Setting(containerEl)
+			.setName('Adaptive link strength')
+			.setDesc('Scale link force by link thickness and node pulling power (mass/degree)')
+			.addToggle(toggle => toggle
+				.setValue(this.plugin.settings.physics.adaptiveLinkStrengthEnabled ?? true)
+				.onChange(async (value) => {
+					this.plugin.settings.physics.adaptiveLinkStrengthEnabled = value;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
 			.setName('Edge Thickness Max')
 			.setDesc('Maximum edge thickness')
 			.addSlider(slider => slider
