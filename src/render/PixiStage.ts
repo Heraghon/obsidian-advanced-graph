@@ -19,6 +19,7 @@ export class PixiStage {
 	private edgeGraphics = new Map<string, Graphics>();
 	private labelTexts = new Map<string, Text>();
   private labelOriginalAlpha = new Map<string, number>();
+  private nodeRenderRadius = new Map<string, number>();
 	
 	// Interaction state
 	private hoveredNode: string | null = null;
@@ -117,6 +118,7 @@ export class PixiStage {
 			graph.forEachNode((node, attributes) => {
 				this.renderLabel(node, attributes);
 			});
+            this.updateLabelScaling();
 		}
 
 		console.log(`Rendered ${graph.order} nodes and ${graph.size} edges`);
@@ -159,6 +161,7 @@ export class PixiStage {
 
 		// Store reference
 		this.nodeGraphics.set(nodeId, graphics);
+        this.nodeRenderRadius.set(nodeId, radius);
 		this.nodesContainer.addChild(graphics);
 	}
 
@@ -198,7 +201,7 @@ export class PixiStage {
 	private renderLabel(nodeId: string, attributes: any) {
 		const x = attributes.x || 0;
 		const y = attributes.y || 0;
-		const radius = attributes.radius || 5;
+        const radius = this.nodeRenderRadius.get(nodeId) ?? (attributes.radius || 5);
 		const title = attributes.title || nodeId;
 
 		const text = new Text({
@@ -214,7 +217,7 @@ export class PixiStage {
 		// Position label below node
 		text.anchor.set(0.5);
 		text.x = x;
-		text.y = y + radius + 8;
+        text.y = y + radius + 8;
 
 		// Store reference
 		this.labelTexts.set(nodeId, text);
@@ -235,11 +238,12 @@ export class PixiStage {
 			nodeGraphics.y = y;
 		}
 
-		const labelText = this.labelTexts.get(nodeId);
-		if (labelText) {
-			labelText.x = x;
-			labelText.y = y + (nodeGraphics ? 5 : 0) + 8; // Approximate radius + offset
-		}
+        const labelText = this.labelTexts.get(nodeId);
+        if (labelText) {
+            const r = this.nodeRenderRadius.get(nodeId) ?? 5;
+            labelText.x = x;
+            labelText.y = y + r + 8;
+        }
 
 		// Update connected edges
 		this.updateConnectedEdges(nodeId);
@@ -666,7 +670,8 @@ export class PixiStage {
 		this.worldContainer.scale.y = next;
 		const after = this.worldContainer.toLocal({ x: centerX, y: centerY });
 		this.worldContainer.x += (after.x - before.x) * next;
-		this.worldContainer.y += (after.y - before.y) * next;
+        this.worldContainer.y += (after.y - before.y) * next;
+        this.updateLabelScaling();
 	}
 
 	fitToScreen() {
@@ -693,14 +698,36 @@ export class PixiStage {
 		const centerGraphX = (minX + maxX) / 2;
 		const centerGraphY = (minY + maxY) / 2;
 		this.worldContainer.x = viewWidth / 2 - centerGraphX * scale;
-		this.worldContainer.y = viewHeight / 2 - centerGraphY * scale;
+        this.worldContainer.y = viewHeight / 2 - centerGraphY * scale;
+        this.updateLabelScaling();
 	}
 
 	resetView() {
 		this.worldContainer.scale.set(1, 1);
 		this.worldContainer.x = this.app.screen.width / 2;
-		this.worldContainer.y = this.app.screen.height / 2;
+        this.worldContainer.y = this.app.screen.height / 2;
+        this.updateLabelScaling();
 	}
+
+  private updateLabelScaling() {
+    // Prevent label pixelation at high zoom: scale labels inversely after a threshold
+    const worldScale = this.worldContainer.scale.x;
+    const threshold = (this.settings.visual as any).labelZoomThreshold ?? 1.5;
+    const scale = worldScale > threshold ? (threshold / worldScale) : 1;
+    for (const [, label] of this.labelTexts) {
+      label.scale.set(scale, scale);
+    }
+    // Also reposition labels to remain below node by current radius
+    if (this.currentGraph) {
+      this.currentGraph.forEachNode((nodeId, attrs) => {
+        const label = this.labelTexts.get(nodeId);
+        if (!label) return;
+        const r = this.nodeRenderRadius.get(nodeId) ?? 5;
+        label.x = attrs.x || 0;
+        label.y = (attrs.y || 0) + r + 8;
+      });
+    }
+  }
 
 	// Hit testing
 	getNodeAt(x: number, y: number): string | null {
