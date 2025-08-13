@@ -20,6 +20,7 @@ export class PixiStage {
 	private labelTexts = new Map<string, Text>();
   private labelOriginalAlpha = new Map<string, number>();
   private nodeRenderRadius = new Map<string, number>();
+  private nodeClickHandler: ((nodeId: string) => void) | null = null;
 	
 	// Interaction state
 	private hoveredNode: string | null = null;
@@ -88,6 +89,10 @@ export class PixiStage {
 
 	getStage(): Container {
 		return this.app.stage as Container;
+	}
+
+  setNodeClickHandler(handler: (nodeId: string) => void) {
+    this.nodeClickHandler = handler;
 	}
 
 	renderGraph(graph: Graph) {
@@ -217,7 +222,7 @@ export class PixiStage {
 		// Position label below node
 		text.anchor.set(0.5);
 		text.x = x;
-        text.y = y + radius + 8;
+		text.y = y + radius + 8;
 
 		// Store reference
 		this.labelTexts.set(nodeId, text);
@@ -238,12 +243,12 @@ export class PixiStage {
 			nodeGraphics.y = y;
 		}
 
-        const labelText = this.labelTexts.get(nodeId);
-        if (labelText) {
+		const labelText = this.labelTexts.get(nodeId);
+		if (labelText) {
             const r = this.nodeRenderRadius.get(nodeId) ?? 5;
-            labelText.x = x;
+			labelText.x = x;
             labelText.y = y + r + 8;
-        }
+		}
 
 		// Update connected edges
 		this.updateConnectedEdges(nodeId);
@@ -337,6 +342,12 @@ export class PixiStage {
 				this.isDragging = false;
 			}
 		});
+
+    // Click/tap to open file
+    graphics.on('pointertap', () => {
+      if (this.isDragging) return;
+      if (this.nodeClickHandler) this.nodeClickHandler(nodeId);
+    });
 	}
 
   // Legacy handler kept for compatibility if called elsewhere
@@ -727,7 +738,7 @@ export class PixiStage {
         label.y = (attrs.y || 0) + r + 8;
       });
     }
-  }
+	}
 
 	// Hit testing
 	getNodeAt(x: number, y: number): string | null {

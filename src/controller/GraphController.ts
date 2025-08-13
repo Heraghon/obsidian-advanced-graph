@@ -32,6 +32,9 @@ export class GraphController {
 		
 		this.setupInteractions();
 		this.setupPhysics();
+
+		// Clicking a node opens the file
+		this.pixiStage.setNodeClickHandler((nodeId) => this.handleNodeClick(nodeId));
 	}
 
 	private setupInteractions() {
