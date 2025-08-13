@@ -128,9 +128,14 @@ export class PixiStage {
 		// Get position
 		const x = attributes.x || 0;
 		const y = attributes.y || 0;
-		const baseRadius = attributes.radius || 5;
-		const sizeScale = (this.settings.visual as any).sizeScaleFactor ?? 1.0;
-		const radius = baseRadius * sizeScale;
+        // Compute radius from growth model (gamma) rather than post-multiplying
+        const minR = (this.settings.visual as any).nodeRadiusMin ?? 3.0;
+        const maxR = (this.settings.visual as any).nodeRadiusMax ?? 12.0;
+        const gammaS = (this.settings.visual as any).sizeGrowthGamma ?? 0.5;
+        const B = Math.max(0, attributes.backlinks || 0);
+        const base = Math.pow(B + 1, gammaS);
+        let radius = minR + base; // linear map; will clamp
+        radius = Math.max(minR, Math.min(maxR, radius));
 		const color = attributes.color || 0x6366f1;
 
 		// Draw circle

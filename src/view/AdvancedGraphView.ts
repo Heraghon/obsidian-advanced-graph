@@ -171,13 +171,8 @@ export class AdvancedGraphView extends ItemView {
 			this.pixiStage.resetView();
 		});
 
-		// Simple options popover
-		const gear = makeButton('⚙', 'Options', () => {
-			panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
-		});
-		gear.style.marginLeft = '4px';
-
-        const panel = this.containerEl.createEl('div', { cls: 'advanced-graph-options' });
+		// Simple options popover panel
+		const panel = this.containerEl.createEl('div', { cls: 'advanced-graph-options' });
 		Object.assign(panel.style, {
 			position: 'absolute',
 			top: '40px',
@@ -193,6 +188,12 @@ export class AdvancedGraphView extends ItemView {
 			zIndex: '11',
 			minWidth: '180px',
 		});
+
+		// Gear button toggles panel visibility
+		const gear = makeButton('⚙', 'Options', () => {
+			panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+		});
+		gear.style.marginLeft = '4px';
 
         // Sections
         const displayHeader = panel.createEl('button', { text: 'Display' });
@@ -221,6 +222,33 @@ export class AdvancedGraphView extends ItemView {
         forcesHeader.onclick = () => {
             forcesSection.style.display = forcesSection.style.display === 'none' ? 'flex' : 'none';
         };
+
+		// Mass attraction toggle (graph-level)
+		const massAttrRow = forcesSection.createEl('label');
+		massAttrRow.textContent = 'Mass attraction ';
+		const massAttrToggle = massAttrRow.createEl('input', { attr: { type: 'checkbox' } }) as HTMLInputElement;
+		massAttrToggle.checked = !!this.plugin.settings.physics.massAttractionEnabled;
+		massAttrToggle.addEventListener('change', async () => {
+			this.plugin.settings.physics.massAttractionEnabled = massAttrToggle.checked;
+			await this.plugin.saveSettings();
+			this.updateSettings();
+		});
+
+		// Mass attraction strength (G)
+		const massGRow = forcesSection.createEl('label');
+		massGRow.createSpan({ text: 'Mass gravity G ' });
+		const massGInput = massGRow.createEl('input', { attr: { type: 'number', step: '0.01' } }) as HTMLInputElement;
+		massGInput.value = String(this.plugin.settings.physics.massAttractionStrength ?? 0.06);
+		const commitMassG = async () => {
+			const val = parseFloat(massGInput.value);
+			if (!Number.isNaN(val)) {
+				this.plugin.settings.physics.massAttractionStrength = val;
+				await this.plugin.saveSettings();
+				this.updateSettings();
+			}
+		};
+		massGInput.addEventListener('change', commitMassG);
+		massGInput.addEventListener('blur', commitMassG);
 
         // Physics toggle
         const physicsRow = forcesSection.createEl('label');

@@ -17,13 +17,14 @@ export class GraphStore {
 		this.graph.clear();
 
 		// Add nodes
-		for (const node of data.nodes) {
+        for (const node of data.nodes) {
 			this.graph.addNode(node.id, {
 				title: node.title,
 				backlinks: node.backlinks,
 				tags: node.tags,
 				folder: node.folder,
-				mass: node.mass,
+                mass: node.mass,
+                massRaw: (node as any).massRaw ?? node.mass,
 				
 				// Visual attributes (calculated from backlinks)
 				radius: this.calculateRadius(node.backlinks),
@@ -46,7 +47,7 @@ export class GraphStore {
 			}
 		}
 
-		// Add edges
+        // Add edges
     for (const edge of data.edges) {
 			if (this.graph.hasNode(edge.source) && this.graph.hasNode(edge.target)) {
 				this.graph.addEdge(edge.source, edge.target, {
@@ -59,6 +60,30 @@ export class GraphStore {
 				});
 			}
 		}
+
+        // Compute weakly connected components and assign componentId
+        let currentComponent = 0;
+        const assigned = new Set<string>();
+        const nodesAll = this.graph.nodes() as string[];
+        const bfsAssign = (start: string, id: number) => {
+            const q: string[] = [start];
+            assigned.add(start);
+            this.graph.setNodeAttribute(start, 'componentId', id);
+            while (q.length) {
+                const u = q.pop()!;
+                const neighbors = this.graph.neighbors(u) as string[];
+                for (const v of neighbors) {
+                    if (!assigned.has(v)) {
+                        assigned.add(v);
+                        this.graph.setNodeAttribute(v, 'componentId', id);
+                        q.push(v);
+                    }
+                }
+            }
+        };
+        for (const n of nodesAll) {
+            if (!assigned.has(n)) bfsAssign(n, currentComponent++);
+        }
 
 		console.log(`Graph updated: ${this.graph.order} nodes, ${this.graph.size} edges`);
 	}

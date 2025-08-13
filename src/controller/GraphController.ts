@@ -156,6 +156,14 @@ export class GraphController {
                         stabilizeIterationsPerFrame: this.settings.physics.stabilizeIterationsPerFrame,
                         simulationSpeedMultiplier: this.settings.physics.simulationSpeedMultiplier,
                         iterationsPerFrame: this.settings.physics.iterationsPerFrame,
+                // mass attraction
+                massAttractionEnabled: this.settings.physics.massAttractionEnabled,
+                massAttractionStrength: this.settings.physics.massAttractionStrength,
+                massTopologyDecayLambda: this.settings.physics.massTopologyDecayLambda,
+                massDistanceExponent: this.settings.physics.massDistanceExponent,
+                massSoftDistanceMin: this.settings.physics.massSoftDistanceMin,
+                massRingWeightCutoff: this.settings.physics.massRingWeightCutoff,
+                massNormalizeByComponentSize: this.settings.physics.massNormalizeByComponentSize,
                     } as any);
 					this.physicsEngine.start();
 				}).catch((error) => {
@@ -220,6 +228,14 @@ export class GraphController {
                 stabilizeIterationsPerFrame: settings.physics.stabilizeIterationsPerFrame,
                 simulationSpeedMultiplier: settings.physics.simulationSpeedMultiplier,
                 iterationsPerFrame: settings.physics.iterationsPerFrame,
+					// mass attraction params
+					massAttractionEnabled: settings.physics.massAttractionEnabled,
+					massAttractionStrength: settings.physics.massAttractionStrength,
+					massTopologyDecayLambda: settings.physics.massTopologyDecayLambda,
+					massDistanceExponent: settings.physics.massDistanceExponent,
+					massSoftDistanceMin: settings.physics.massSoftDistanceMin,
+					massRingWeightCutoff: settings.physics.massRingWeightCutoff,
+					massNormalizeByComponentSize: settings.physics.massNormalizeByComponentSize,
             } as any);
 			// Start/stop physics based on toggle
 			if (settings.physics.enabled) {

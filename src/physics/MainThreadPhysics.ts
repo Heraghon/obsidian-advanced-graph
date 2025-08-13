@@ -175,6 +175,85 @@ export class MainThreadPhysics {
       forceB.y -= fy;
     });
 
+    // Mass attraction within weakly-connected components using per-ring (hop) decay
+    if ((this.settings as any).massAttractionEnabled) {
+      // Precompute component ids via BFS labeling once per frame
+      const compId = new Map<string, number>();
+      let comp = 0;
+      const assign = (start: string, id: number) => {
+        const q: string[] = [start];
+        compId.set(start, id);
+        while (q.length) {
+          const u = q.pop()!;
+          const neigh = this.graph!.neighbors(u) as string[];
+          for (const v of neigh) if (!compId.has(v)) { compId.set(v, id); q.push(v); }
+        }
+      };
+      for (const n of nodes) if (!compId.has(n)) assign(n, comp++);
+
+      // Component sizes for optional normalization
+      const compSize = new Map<number, number>();
+      for (const n of nodes) {
+        const id = compId.get(n)!;
+        compSize.set(id, (compSize.get(id) || 0) + 1);
+      }
+
+      const G = (this.settings as any).massAttractionStrength ?? 0.06;
+      const lambda = (this.settings as any).massTopologyDecayLambda ?? 0.9;
+      const pexp = (this.settings as any).massDistanceExponent ?? 1;
+      const dmin = (this.settings as any).massSoftDistanceMin ?? 12;
+      const cutoff = (this.settings as any).massRingWeightCutoff ?? 0.02;
+      const normalizeBySize = !!(this.settings as any).massNormalizeByComponentSize;
+
+      // For each node, BFS outward with ring weights until cutoff.
+      // Apply forces symmetrically (equal and opposite) once per unordered pair to avoid torque/drift.
+      for (const start of nodes) {
+        const startComp = compId.get(start)!;
+        const posI = this.graph!.getNodeAttributes(start);
+        const visited = new Set<string>([start]);
+        let frontier: string[] = [start];
+        let hop = 0;
+        const size = compSize.get(startComp) || 1;
+        const scaleG = normalizeBySize ? (G / Math.max(1, size)) : G;
+        while (frontier.length) {
+          const next: string[] = [];
+          const weight = Math.exp(-lambda * Math.max(0, hop - 1)); // w(1)=1
+          if (weight < cutoff) break;
+          if (hop > 0) {
+            for (const v of frontier) {
+              if (compId.get(v) !== startComp) continue;
+              // Process each unordered pair once to keep action-reaction symmetry
+              if (start < v) {
+                const posJ = this.graph!.getNodeAttributes(v);
+                const dx = (posJ.x || 0) - (posI.x || 0);
+                const dy = (posJ.y || 0) - (posI.y || 0);
+                const dist = Math.hypot(dx, dy) || 1e-6;
+                const softD = Math.max(dmin, dist);
+                const massI = this.graph!.getNodeAttribute(start, 'massRaw') ?? this.graph!.getNodeAttribute(start, 'mass') ?? 1;
+                const massJ = this.graph!.getNodeAttribute(v, 'massRaw') ?? this.graph!.getNodeAttribute(v, 'mass') ?? 1;
+                // Symmetric magnitude emphasizing heavier nodes
+                const massScale = 0.5 * (massI + massJ);
+                const mag = scaleG * weight * massScale / Math.pow(softD, pexp);
+                const fx = (dx / dist) * mag * speedMul;
+                const fy = (dy / dist) * mag * speedMul;
+                const fI = forces.get(start)!;
+                const fJ = forces.get(v)!;
+                fI.x += fx; fI.y += fy;
+                fJ.x -= fx; fJ.y -= fy;
+              }
+            }
+          }
+          // expand frontier
+          for (const u of frontier) {
+            const neigh = this.graph!.neighbors(u) as string[];
+            for (const v of neigh) if (!visited.has(v)) { visited.add(v); next.push(v); }
+          }
+          frontier = next;
+          hop++;
+        }
+      }
+    }
+
     // Center force (uniform magnitude with near-origin dead zone ramp)
     if ((this.settings as any).centerForce > 0) {
       nodes.forEach((nodeId: string) => {

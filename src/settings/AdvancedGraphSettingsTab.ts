@@ -104,14 +104,14 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 				}));
 
 		new Setting(containerEl)
-			.setName('Size Scale Factor')
-			.setDesc('Scales rendered node sizes (0.5 - 3.0)')
+			.setName('Size growth (γ)')
+			.setDesc('Exponent for size growth vs backlinks; higher = faster growth')
 			.addSlider(slider => slider
-				.setLimits(0.5, 3.0, 0.1)
-				.setValue(this.plugin.settings.visual.sizeScaleFactor ?? 1.0)
+				.setLimits(0.1, 2.0, 0.05)
+				.setValue(this.plugin.settings.visual.sizeGrowthGamma ?? 0.5)
 				.setDynamicTooltip()
 				.onChange(async (value) => {
-					this.plugin.settings.visual.sizeScaleFactor = value;
+					this.plugin.settings.visual.sizeGrowthGamma = value;
 					await this.plugin.saveSettings();
 					this.updateGraphViews();
 				}));
@@ -159,14 +159,77 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 		containerEl.createEl('h2', { text: 'Advanced' });
 
 		new Setting(containerEl)
-			.setName('Mass Scale Factor')
-			.setDesc('Scales node mass derived from backlinks (affects inertia)')
+			.setName('Mass attraction')
+			.setDesc('Enable per-ring mass gravity within connected components')
+			.addToggle(toggle => toggle
+				.setValue(this.plugin.settings.physics.massAttractionEnabled ?? false)
+				.onChange(async (value) => {
+					this.plugin.settings.physics.massAttractionEnabled = value;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
+			.setName('Mass attraction strength')
+			.setDesc('G: overall intensity of mass gravity')
+			.addText(text => text
+				.setPlaceholder('e.g., 0.06')
+				.setValue(String(this.plugin.settings.physics.massAttractionStrength ?? 0.06))
+				.onChange(async (value) => {
+					const n = Number(value);
+					if (!Number.isNaN(n)) this.plugin.settings.physics.massAttractionStrength = n;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
+			.setName('Mass topology decay (lambda)')
+			.setDesc('w(h) = exp(-lambda*(h-1))')
+			.addText(text => text
+				.setPlaceholder('e.g., 0.9')
+				.setValue(String(this.plugin.settings.physics.massTopologyDecayLambda ?? 0.9))
+				.onChange(async (value) => {
+					const n = Number(value);
+					if (!Number.isNaN(n)) this.plugin.settings.physics.massTopologyDecayLambda = n;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
+			.setName('Mass distance exponent p')
+			.setDesc('Geometric falloff: 1/softDist^p')
+			.addText(text => text
+				.setPlaceholder('1 or 2')
+				.setValue(String(this.plugin.settings.physics.massDistanceExponent ?? 1))
+				.onChange(async (value) => {
+					const n = Number(value);
+					if (!Number.isNaN(n)) this.plugin.settings.physics.massDistanceExponent = n;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
+			.setName('Mass soft distance min (px)')
+			.setDesc('Lower bound for distance in mass gravity')
+			.addText(text => text
+				.setPlaceholder('e.g., 12')
+				.setValue(String(this.plugin.settings.physics.massSoftDistanceMin ?? 12))
+				.onChange(async (value) => {
+					const n = Number(value);
+					if (!Number.isNaN(n)) this.plugin.settings.physics.massSoftDistanceMin = n;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+                }));
+
+		new Setting(containerEl)
+			.setName('Mass growth (γ)')
+			.setDesc('Exponent for mass growth vs backlinks; higher = faster growth')
 			.addSlider(slider => slider
-				.setLimits(0.5, 3.0, 0.1)
-				.setValue(this.plugin.settings.physics.nodeMassMultiplier)
+				.setLimits(0.1, 2.0, 0.05)
+				.setValue(this.plugin.settings.physics.massGrowthGamma ?? 0.8)
 				.setDynamicTooltip()
 				.onChange(async (value) => {
-					this.plugin.settings.physics.nodeMassMultiplier = value;
+					this.plugin.settings.physics.massGrowthGamma = value;
 					await this.plugin.saveSettings();
 					this.updateGraphViews();
 				}));

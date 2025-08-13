@@ -25,16 +25,26 @@ export interface AdvancedGraphSettings {
         linkLengthMaxLimit?: number;
         
         // Node mass mapping
-        nodeMassFunction: 'linear' | 'log' | 'sqrt';
-        nodeMassMultiplier: number;
-        nodeMassMin: number;
-        nodeMassMax: number;
+        nodeMassFunction: 'linear' | 'log' | 'sqrt'; // legacy; ignored if massGrowthGamma is set
+        nodeMassMultiplier: number; // legacy; ignored if massGrowthGamma is set
+        nodeMassMin: number; // legacy visual clamp only
+        nodeMassMax: number; // legacy visual clamp only
+        massGrowthGamma?: number; // exponent controlling mass growth rate
         
         // Edge weight mapping
         edgeWeightFunction: 'linear' | 'log' | 'sqrt';
         edgeWeightMultiplier: number;
         edgeWeightMin: number;
         edgeWeightMax: number;
+
+        // Mass attraction (component- and ring-based)
+        massAttractionEnabled?: boolean;
+        massAttractionStrength?: number; // G
+        massTopologyDecayLambda?: number; // lambda for w(h) = exp(-lambda*(h-1))
+        massDistanceExponent?: number; // p
+        massSoftDistanceMin?: number; // d_min in pixels
+        massRingWeightCutoff?: number; // cutoff for negligible ring weight
+        massNormalizeByComponentSize?: boolean; // scale by 1/(1+|C|)
     };
 	
 	// Visual settings
@@ -45,8 +55,8 @@ export interface AdvancedGraphSettings {
 		nodeRadiusFunction: 'linear' | 'log' | 'sqrt';
 		nodeColorMode: 'folder' | 'tag' | 'backlinks';
 		nodeHaloIntensity: number;
-		// Size scale factor (user-facing)
-		sizeScaleFactor?: number;
+        // Size growth exponent gamma (not a post-multiplier)
+        sizeGrowthGamma?: number;
 		
 		// Edge appearance
 		edgeThicknessMin: number;
@@ -106,11 +116,21 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
         linkForce: 1.0,
         linkLengthMinLimit: 50,
         linkLengthMaxLimit: 400,
+
+        // Mass attraction defaults
+        massAttractionEnabled: false,
+        massAttractionStrength: 0.06,
+        massTopologyDecayLambda: 0.9,
+        massDistanceExponent: 1,
+        massSoftDistanceMin: 12,
+        massRingWeightCutoff: 0.02,
+        massNormalizeByComponentSize: false,
         
         nodeMassFunction: 'log',
         nodeMassMultiplier: 3.0,
         nodeMassMin: 1.0,
         nodeMassMax: 15.0,
+        massGrowthGamma: 0.8,
         
         edgeWeightFunction: 'sqrt',
         edgeWeightMultiplier: 1.5,
@@ -124,7 +144,7 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
 		nodeRadiusFunction: 'sqrt',
 		nodeColorMode: 'folder',
 		nodeHaloIntensity: 0.3,
-    sizeScaleFactor: 1.0,
+    sizeGrowthGamma: 0.5,
 		
 		edgeThicknessMin: 0.5,
 		edgeThicknessMax: 3.0,

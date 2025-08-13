@@ -8,6 +8,7 @@ export interface GraphNode {
 	tags: string[];
 	folder: string;
 	mass: number;
+    massRaw?: number;
 	x?: number;
 	y?: number;
 	pinned?: boolean;
@@ -86,13 +87,16 @@ export class ObsidianAdapter {
 			const tags = this.extractTags(cache);
 			const folder = this.getFolder(file.path);
 
-			nodes.push({
+            const massRaw = this.calculateMassRaw(backlinks);
+            const mass = massRaw;
+            nodes.push({
 				id: file.path,
 				title: file.basename,
 				backlinks,
 				tags,
 				folder,
-				mass: this.calculateMass(backlinks),
+                mass,
+                massRaw,
 			});
 		}
 
@@ -139,15 +143,26 @@ export class ObsidianAdapter {
 		return filePath.substring(0, lastSlash);
 	}
 
-    private calculateMass(backlinks: number): number {
-        // Base mapping: 1 + k * log(1 + backlinks)
-        const baseK = 3.0;
-        const base = 1 + baseK * Math.log(1 + backlinks);
-        // User scale factor from settings
-        const scale = this.settings.physics.nodeMassMultiplier || 1.0;
-        const scaled = base * scale;
-        return Math.max(1.0, Math.min(15.0, scaled));
+    private calculateMassRaw(backlinks: number): number {
+        // Exponent-based growth: m = (B + 1)^gamma
+        const gamma = this.settings.physics.massGrowthGamma;
+        if (typeof gamma === 'number') {
+            const B = Math.max(0, backlinks);
+            return Math.pow(B + 1, gamma);
+        }
+        // Fallback to legacy mapping if gamma not set
+        const s = this.settings.physics.nodeMassMultiplier || 1.0;
+        const fn = this.settings.physics.nodeMassFunction || 'log';
+        const x = Math.max(0, backlinks * s);
+        let shaped = 0;
+        if (fn === 'linear') shaped = x;
+        else if (fn === 'sqrt') shaped = Math.sqrt(x);
+        else shaped = Math.log(1 + x);
+        const k = 3.0;
+        return 1 + k * shaped;
     }
+
+    // No clamping; visual sizing is handled elsewhere and physics uses massRaw
 
 	private calculateWeight(occurrences: number): number {
 		// weight = 1 + α * sqrt(occurrences)
