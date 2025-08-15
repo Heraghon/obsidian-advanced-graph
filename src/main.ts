@@ -5,6 +5,7 @@ import { AdvancedGraphSettings, DEFAULT_SETTINGS } from './settings/types';
 
 export default class AdvancedGraphPlugin extends Plugin {
 	settings: AdvancedGraphSettings;
+	private refreshDebounce: number | null = null;
 
 	async onload() {
 		console.log('Loading Advanced Graph Plugin');
@@ -38,6 +39,14 @@ export default class AdvancedGraphPlugin extends Plugin {
 		this.addRibbonIcon('git-fork', 'Open Advanced Graph', () => {
 			this.activateView();
 		});
+
+		// Dynamic updates: listen to vault and metadata changes
+		const scheduleRefresh = () => this.scheduleGraphRefresh();
+		this.registerEvent(this.app.vault.on('create', scheduleRefresh));
+		this.registerEvent(this.app.vault.on('modify', scheduleRefresh));
+		this.registerEvent(this.app.vault.on('delete', scheduleRefresh));
+		this.registerEvent(this.app.vault.on('rename', scheduleRefresh));
+		this.registerEvent(this.app.metadataCache.on('changed', scheduleRefresh as any));
 	}
 
 	async onunload() {
@@ -73,6 +82,24 @@ export default class AdvancedGraphPlugin extends Plugin {
 		// Optionally enable local mode
 		if (localMode && leaf.view instanceof AdvancedGraphView) {
 			leaf.view.setLocalMode(true);
+		}
+	}
+
+	private scheduleGraphRefresh(delayMs: number = 300) {
+		if (this.refreshDebounce) window.clearTimeout(this.refreshDebounce);
+		this.refreshDebounce = window.setTimeout(() => {
+			this.refreshAllGraphViews();
+			this.refreshDebounce = null;
+		}, delayMs);
+	}
+
+	private refreshAllGraphViews() {
+		const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_ADVANCED_GRAPH);
+		for (const leaf of leaves) {
+			const view = leaf.view as any;
+			if (view && typeof view.refresh === 'function') {
+				try { view.refresh(); } catch (e) { console.warn('Advanced Graph refresh failed:', e); }
+			}
 		}
 	}
 }
