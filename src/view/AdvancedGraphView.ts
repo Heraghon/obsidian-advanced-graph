@@ -42,7 +42,7 @@ export class AdvancedGraphView extends ItemView {
 		this.adapter = new ObsidianAdapter(this.app, this.plugin.settings);
 		
 		// Initialize the graph store
-		this.graphStore = new GraphStore();
+		this.graphStore = new GraphStore(this.plugin.settings);
 		
 		// Create Pixi application (hi-DPI aware)
 		this.pixiApp = new Application();
@@ -214,6 +214,17 @@ export class AdvancedGraphView extends ItemView {
 			await this.plugin.saveSettings();
 			this.updateSettings();
 		});
+
+        // Colors toggle (graph-level quick off)
+        const colorsRow = displaySection.createEl('label');
+        colorsRow.textContent = 'Show colors ';
+        const colorsToggle = colorsRow.createEl('input', { attr: { type: 'checkbox' } }) as HTMLInputElement;
+        colorsToggle.checked = (this.plugin.settings.visual.colorMode ?? 'folder-blend') !== 'none';
+        colorsToggle.addEventListener('change', async () => {
+            this.plugin.settings.visual.colorMode = colorsToggle.checked ? (this.plugin.settings.visual.colorMode === 'none' ? 'folder-blend' : this.plugin.settings.visual.colorMode) : 'none';
+            await this.plugin.saveSettings();
+            this.updateSettings();
+        });
 
         const forcesHeader = panel.createEl('button', { text: 'Forces' });
         Object.assign(forcesHeader.style, { fontWeight: 'bold', marginTop: '8px', textAlign: 'left' });
@@ -426,6 +437,10 @@ export class AdvancedGraphView extends ItemView {
 		// Update physics settings
 		if (this.controller) {
 			this.controller.updateSettings(this.plugin.settings);
+		}
+		// Update graph store dependent settings (like color mode)
+		if (this.graphStore) {
+			(this.graphStore as any).setSettings?.(this.plugin.settings);
 		}
 		
 		// Update visual settings require a re-render

@@ -1,14 +1,19 @@
 import { Graph } from 'graphology';
 import { GraphData, GraphNode, GraphEdge } from '../data/ObsidianAdapter';
+import { AdvancedGraphSettings } from '../settings/types';
 
 export class GraphStore {
 	private graph: Graph;
 	private nodePositions: Map<string, { x: number; y: number; pinned: boolean }>;
+    private settings: AdvancedGraphSettings | null = null;
 
-	constructor() {
+    constructor(settings?: AdvancedGraphSettings) {
 		this.graph = new Graph({ type: 'undirected' });
 		this.nodePositions = new Map();
+        if (settings) this.settings = settings;
 	}
+
+    setSettings(settings: AdvancedGraphSettings) { this.settings = settings; }
 
 	updateGraph(data: GraphData) {
 		console.log('Updating graph store...');
@@ -28,7 +33,7 @@ export class GraphStore {
 				
 				// Visual attributes (calculated from backlinks)
 				radius: this.calculateRadius(node.backlinks),
-				color: this.calculateColor(node.folder),
+                color: this.calculateColor(node.folder),
 			});
 
 			// Restore saved position or set random
@@ -100,20 +105,41 @@ export class GraphStore {
 		return r0 + rK * Math.sqrt(backlinks);
 	}
 
-	private calculateColor(folder: string): number {
-		// Simple color mapping based on folder
-		if (!folder) return 0x6366f1; // Default blue
-		
-		// Hash folder name to color
-		let hash = 0;
-		for (let i = 0; i < folder.length; i++) {
-			hash = ((hash << 5) - hash + folder.charCodeAt(i)) & 0xffffffff;
-		}
-		
-		// Convert to a pleasant color palette
-		const hue = Math.abs(hash) % 360;
-		return this.hslToHex(hue, 60, 60);
-	}
+    private calculateColor(folder: string): number {
+        const mode = (this.settings?.visual as any)?.colorMode ?? 'folder-blend';
+        if (mode === 'none') return 0x9aa2b1;
+        if (!folder) return 0x6366f1;
+
+        const parts = folder.split('/').filter(Boolean);
+        if (mode === 'folder-blend') {
+            // Blend parent color with child color progressively
+            let color = this.hashToColor(parts[0]);
+            for (let i = 1; i < parts.length; i++) {
+                const next = this.hashToColor(parts.slice(0, i + 1).join('/'));
+                color = this.blendColors(color, next, 0.5);
+            }
+            return color;
+        }
+        // For concentric/radial-gradient, return top-level color for legend consistency
+        return this.hashToColor(parts[0]);
+    }
+
+    private simpleHash(s: string): number {
+        let h = 0;
+        for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+        return Math.abs(h);
+    }
+
+    private hashToHue(s: string): number { return this.simpleHash(s) % 360; }
+    private hashToColor(s: string): number { return this.hslToHex(this.hashToHue(s), 60, 60); }
+    private blendColors(a: number, b: number, t: number): number {
+        const ar = (a >> 16) & 0xff, ag = (a >> 8) & 0xff, ab = a & 0xff;
+        const br = (b >> 16) & 0xff, bg = (b >> 8) & 0xff, bb = b & 0xff;
+        const rr = Math.round(ar + (br - ar) * t);
+        const rg = Math.round(ag + (bg - ag) * t);
+        const rb = Math.round(ab + (bb - ab) * t);
+        return (rr << 16) + (rg << 8) + rb;
+    }
 
 	private calculateThickness(occurrences: number): number {
 		// thickness = t0 + tK * sqrt(occurrences - 1)

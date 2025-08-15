@@ -54,7 +54,7 @@ export interface AdvancedGraphSettings {
 		nodeRadiusMin: number;
 		nodeRadiusMax: number;
 		nodeRadiusFunction: 'linear' | 'log' | 'sqrt';
-		nodeColorMode: 'folder' | 'tag' | 'backlinks';
+		colorMode?: 'none' | 'folder-blend' | 'hierarchical-hsl';
 		nodeHaloIntensity: number;
         // Size growth exponent gamma (not a post-multiplier)
         sizeGrowthGamma?: number;
@@ -144,7 +144,7 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
 		nodeRadiusMin: 3.0,
 		nodeRadiusMax: 12.0,
 		nodeRadiusFunction: 'sqrt',
-		nodeColorMode: 'folder',
+		colorMode: 'folder-blend',
 		nodeHaloIntensity: 0.3,
     sizeGrowthGamma: 0.5,
 		

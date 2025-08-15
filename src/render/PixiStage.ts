@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, FillGradient, Graphics, Text } from 'pixi.js';
 import { Graph } from 'graphology';
 import { AdvancedGraphSettings } from '../settings/types';
 
@@ -10,7 +10,7 @@ export class PixiStage {
 	// Scene layers
 	private worldContainer: Container;
 	private edgesContainer: Container;
-  private pulsesContainer: Container;
+	private pulsesContainer: Container;
 	private nodesContainer: Container;
 	private labelsContainer: Container;
 	
@@ -18,9 +18,9 @@ export class PixiStage {
 	private nodeGraphics = new Map<string, Graphics>();
 	private edgeGraphics = new Map<string, Graphics>();
 	private labelTexts = new Map<string, Text>();
-  private labelOriginalAlpha = new Map<string, number>();
-  private nodeRenderRadius = new Map<string, number>();
-  private nodeClickHandler: ((nodeId: string) => void) | null = null;
+	private labelOriginalAlpha = new Map<string, number>();
+	private nodeRenderRadius = new Map<string, number>();
+	private nodeClickHandler: ((nodeId: string) => void) | null = null;
 	
 	// Interaction state
 	private hoveredNode: string | null = null;
@@ -62,15 +62,15 @@ export class PixiStage {
 		this.labelsContainer = new Container();
 
 		this.worldContainer.addChild(this.edgesContainer);
-    this.pulsesContainer = new Container();
-    this.pulsesContainer.eventMode = 'none';
-    this.worldContainer.addChild(this.pulsesContainer);
+		this.pulsesContainer = new Container();
+		this.pulsesContainer.eventMode = 'none';
+		this.worldContainer.addChild(this.pulsesContainer);
 		this.worldContainer.addChild(this.nodesContainer);
 		this.worldContainer.addChild(this.labelsContainer);
 
 		// Only nodes should capture pointer events; edges/labels must not block background panning
 		this.edgesContainer.eventMode = 'none';
-    this.labelsContainer.eventMode = 'none';
+		this.labelsContainer.eventMode = 'none';
 
 		// World container is manipulated (pan/zoom) but doesn't need its own hit area
 		this.worldContainer.eventMode = 'passive';
@@ -91,8 +91,8 @@ export class PixiStage {
 		return this.app.stage as Container;
 	}
 
-  setNodeClickHandler(handler: (nodeId: string) => void) {
-    this.nodeClickHandler = handler;
+	setNodeClickHandler(handler: (nodeId: string) => void) {
+		this.nodeClickHandler = handler;
 	}
 
 	renderGraph(graph: Graph) {
@@ -143,15 +143,73 @@ export class PixiStage {
         const base = Math.pow(B + 1, gammaS);
         let radius = minR + base; // linear map; will clamp
         radius = Math.max(minR, Math.min(maxR, radius));
+		const colorMode = (this.settings.visual as any).colorMode ?? 'folder-blend';
+		const folder = attributes.folder as string;
+		if (colorMode === 'concentric') {
+			// Draw up to 3 rings using strokes so bands are clearly visible
+			const parts = (folder ? folder.split('/').filter(Boolean) : []);
+			const ringColors: number[] = [];
+			if (parts.length >= 1) ringColors.push(this.hashToColor(parts[0]));
+			if (parts.length >= 2) ringColors.push(this.hashToColor(parts.slice(0,2).join('/')));
+			if (parts.length >= 3) ringColors.push(this.hashToColor(parts.slice(0,3).join('/')));
+			if (ringColors.length === 0) ringColors.push(attributes.color || 0x6366f1);
+			const ringCount = ringColors.length;
+			const band = radius / ringCount;
+			for (let i = 0; i < ringCount; i++) {
+				const rCenter = radius - (i + 0.5) * band;
+				graphics.circle(0, 0, rCenter);
+				graphics.stroke({ color: ringColors[i], width: Math.max(1, band * 2), alpha: 1 });
+			}
+			// thin outer outline
+			graphics.circle(0, 0, radius);
+			graphics.stroke({ color: 0xffffff, width: 0.5, alpha: 0.3 });
+		} else if (colorMode === 'radial-gradient') {
+			// Use native radial gradient fill with derived colors close to parent hue
+			const parts = (folder ? folder.split('/').filter(Boolean) : []);
+			const baseHue = parts[0] ? this.hashToHueLocal(parts[0]) : 260;
+			const baseSat = 65, baseLig = 58;
+			const hueOffsetMid = 28;   // ensure visible hue delta
+			const hueOffsetCenter = 56; // stronger hue delta for center
+			const cEdge = this.hslToHexLocal(baseHue, baseSat, baseLig);
+			if (parts.length < 2) {
+				// Only top-level folder: no gradient, solid color
+				graphics.circle(0, 0, radius);
+				graphics.fill({ color: cEdge });
+				graphics.circle(0, 0, radius);
+				graphics.stroke({ color: 0xffffff, width: 0.5, alpha: 0.3 });
+			} else {
+				const cMidHue = (baseHue + hueOffsetMid) % 360;
+				const cMid = this.hslToHexLocal(cMidHue, baseSat - 4, baseLig + 2);
+				const hasThird = parts.length >= 3;
+				const cCenterHue = (baseHue + hueOffsetCenter) % 360;
+				const cCenter = hasThird ? this.hslToHexLocal(cCenterHue, baseSat + 2, baseLig - 3) : cMid;
+			graphics.circle(0, 0, radius);
+			graphics.fill(new FillGradient({
+				type: 'radial',
+				center: { x: 0.5, y: 0.5 },
+				innerRadius: 0,
+				outerCenter: { x: 0.5, y: 0.5 },
+				outerRadius: 0.5,
+				colorStops: hasThird ? [
+					{ offset: 0, color: cCenter },
+					{ offset: 0.6, color: cMid },
+					{ offset: 1, color: cEdge },
+				] : [
+					{ offset: 0, color: cMid },
+					{ offset: 1, color: cEdge },
+				],
+				textureSpace: 'local',
+			}));
+			graphics.circle(0, 0, radius);
+			graphics.stroke({ color: 0xffffff, width: 0.5, alpha: 0.3 });
+			}
+		} else {
 		const color = attributes.color || 0x6366f1;
-
-		// Draw circle
 		graphics.circle(0, 0, radius);
 		graphics.fill({ color });
-
-		// Add subtle stroke
 		graphics.circle(0, 0, radius);
 		graphics.stroke({ color: 0xffffff, width: 0.5, alpha: 0.3 });
+		}
 
 		// Position the graphics
 		graphics.x = x;
@@ -285,7 +343,7 @@ export class PixiStage {
 
 	private setupNodeInteractions(graphics: Graphics, nodeId: string) {
 		let isDraggingNode = false;
-		let dragStart = { x: 0, y: 0 };
+    let dragOffset = { x: 0, y: 0 };
 
 		graphics.on('pointerover', () => {
 			if (this.isDragging) return;
@@ -300,7 +358,9 @@ export class PixiStage {
 			event.stopPropagation();
 			isDraggingNode = true;
 			this.draggedNode = nodeId;
-			dragStart = { x: event.global.x, y: event.global.y };
+      // Compute offset between node position and world-space pointer point
+      const worldPt = this.worldContainer.toLocal({ x: (event as any).global.x, y: (event as any).global.y });
+      dragOffset = { x: graphics.x - worldPt.x, y: graphics.y - worldPt.y };
 			graphics.alpha = 0.8;
 			// suppress hover while dragging
 			this.startUnhover();
@@ -308,19 +368,11 @@ export class PixiStage {
 
 		graphics.on('pointermove', (event) => {
 			if (isDraggingNode && this.draggedNode === nodeId) {
-				const deltaX = event.global.x - dragStart.x;
-				const deltaY = event.global.y - dragStart.y;
-				
-				// Convert to world coordinates
-				const worldDelta = this.worldContainer.toLocal({ x: deltaX, y: deltaY });
-				const worldStart = this.worldContainer.toLocal({ x: 0, y: 0 });
-				
-				const newX = graphics.x + (worldDelta.x - worldStart.x);
-				const newY = graphics.y + (worldDelta.y - worldStart.y);
-				
+        // Convert current pointer to world coordinates and apply offset
+        const worldPt = this.worldContainer.toLocal({ x: (event as any).global.x, y: (event as any).global.y });
+        const newX = worldPt.x + dragOffset.x;
+        const newY = worldPt.y + dragOffset.y;
 				this.updateNodePosition(nodeId, newX, newY);
-				
-				dragStart = { x: event.global.x, y: event.global.y };
 				this.isDragging = true;
 			}
 		});
@@ -653,6 +705,16 @@ export class PixiStage {
     }
     return 0x7c3aed; // fallback violet
   }
+
+  // Color helpers (duplicated from GraphStore minimal variants)
+  private simpleHashLocal(s: string): number { let h = 0; for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0; return Math.abs(h); }
+  private hashToHueLocal(s: string): number { return this.simpleHashLocal(s) % 360; }
+  private hashToColor(path: string): number { const hue = this.hashToHueLocal(path); return this.hslToHexLocal(hue, 60, 60); }
+  private hslToHexLocal(h: number, s: number, l: number): number {
+    l /= 100; const a = s * Math.min(l, 1 - l) / 100; const f = (n: number) => { const k = (n + h / 30) % 12; const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1); return Math.round(255 * color); };
+    const r = f(0), g = f(8), b = f(4); return (r << 16) + (g << 8) + b;
+  }
+  private blendColors(a: number, b: number, t: number): number { const ar=(a>>16)&255,ag=(a>>8)&255,ab=a&255; const br=(b>>16)&255,bg=(b>>8)&255,bb=b&255; const rr=Math.round(ar+(br-ar)*t), rg=Math.round(ag+(bg-ag)*t), rb=Math.round(ab+(bb-ab)*t); return (rr<<16)+(rg<<8)+rb; }
 
   private clearHoverState() {
     this.hoveredNode = null;

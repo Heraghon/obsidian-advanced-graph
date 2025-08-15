@@ -70,6 +70,18 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 		containerEl.createEl('h2', { text: 'Visual' });
 
 		new Setting(containerEl)
+			.setName('Color mode')
+			.setDesc('How to color nodes based on folders')
+			.addDropdown(drop => drop
+				.addOptions({ 'folder-blend': 'Folder blending', 'concentric': 'Concentric rings', 'radial-gradient': 'Radial gradient', 'none': 'No colors' })
+				.setValue(this.plugin.settings.visual.colorMode ?? 'folder-blend')
+				.onChange(async (value: 'folder-blend' | 'concentric' | 'radial-gradient' | 'none') => {
+					this.plugin.settings.visual.colorMode = value;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
 			.setName('Minimum Node Radius')
 			.setDesc('Smallest node size')
 			.addSlider(slider => slider
