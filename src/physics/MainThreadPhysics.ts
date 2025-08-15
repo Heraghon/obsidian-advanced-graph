@@ -23,6 +23,8 @@ export class MainThreadPhysics {
   private readonly STABLE_CONSEC_FRAMES: number = 10;
   // Adaptive timestep state (smoothed across iterations)
   private prevAdaptiveDt: number = 0.01;
+  // Pinning support
+  private pinnedNodes = new Set<string>();
 
 	constructor() {
         this.settings = {
@@ -37,6 +39,17 @@ export class MainThreadPhysics {
 
 	setGraph(graph: Graph) {
 		this.graph = graph;
+	}
+
+	pinNode(nodeId: string) { this.pinnedNodes.add(nodeId); }
+	unpinNode(nodeId: string) { this.pinnedNodes.delete(nodeId); }
+	setPinnedNodePosition(nodeId: string, x: number, y: number) {
+		if (!this.graph) return;
+		if (!this.pinnedNodes.has(nodeId)) return;
+		try {
+			this.graph.setNodeAttribute(nodeId, 'x', x);
+			this.graph.setNodeAttribute(nodeId, 'y', y);
+		} catch {}
 	}
 
 	updateSettings(settings: Partial<PhysicsSettings>) {
@@ -332,6 +345,7 @@ export class MainThreadPhysics {
       const oldY = pos.y || 0;
       let dx = (force.x) * timeStep * damping;
       let dy = (force.y) * timeStep * damping;
+      if (this.pinnedNodes.has(nodeId)) { dx = 0; dy = 0; }
       const moveLen = Math.hypot(dx, dy);
       if (moveLen > maxDisp) {
         const scale = maxDisp / (moveLen + 1e-6);

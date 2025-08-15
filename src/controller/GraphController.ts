@@ -35,6 +35,19 @@ export class GraphController {
 
 		// Clicking a node opens the file
 		this.pixiStage.setNodeClickHandler((nodeId) => this.handleNodeClick(nodeId));
+
+		// Dragging a node pins it in physics and streams its position
+		this.pixiStage.setNodeDragHandlers(
+			(nodeId: string) => {
+				try { (this.physicsEngine as any).mainThreadPhysics?.pinNode(nodeId); } catch {}
+			},
+			(nodeId: string, x: number, y: number) => {
+				try { (this.physicsEngine as any).mainThreadPhysics?.setPinnedNodePosition(nodeId, x, y); } catch {}
+			},
+			(nodeId: string) => {
+				try { (this.physicsEngine as any).mainThreadPhysics?.unpinNode(nodeId); } catch {}
+			},
+		);
 	}
 
 	private setupInteractions() {
@@ -48,16 +61,12 @@ export class GraphController {
 		// Pan and zoom should be captured on the stage so empty areas always respond
 		stage.on('pointerdown', (event: any) => {
 			const nodeId = this.pixiStage.getNodeAt(event.global.x, event.global.y);
-			
-			if (nodeId) {
-				// Handle node click
-				this.handleNodeClick(nodeId);
-			} else {
-				// Start panning only if not dragging a node
-				if (!this.pixiStage.isDraggingNode()) {
-					isDragging = true;
-					dragStart = { x: event.global.x, y: event.global.y };
-				}
+			// If down on a node, let node handlers manage (drag/click)
+			if (nodeId) return;
+			// Start panning only if not dragging a node
+			if (!this.pixiStage.isDraggingNode()) {
+				isDragging = true;
+				dragStart = { x: event.global.x, y: event.global.y };
 			}
 		});
 

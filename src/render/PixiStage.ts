@@ -21,6 +21,10 @@ export class PixiStage {
 	private labelOriginalAlpha = new Map<string, number>();
 	private nodeRenderRadius = new Map<string, number>();
 	private nodeClickHandler: ((nodeId: string) => void) | null = null;
+	private dragStartHandler: ((nodeId: string) => void) | null = null;
+	private dragMoveHandler: ((nodeId: string, x: number, y: number) => void) | null = null;
+	private dragEndHandler: ((nodeId: string) => void) | null = null;
+  private suppressClickUntil: number = 0;
 	
 	// Interaction state
 	private hoveredNode: string | null = null;
@@ -93,6 +97,16 @@ export class PixiStage {
 
 	setNodeClickHandler(handler: (nodeId: string) => void) {
 		this.nodeClickHandler = handler;
+	}
+
+	setNodeDragHandlers(
+		onStart: (nodeId: string) => void,
+		onMove: (nodeId: string, x: number, y: number) => void,
+		onEnd: (nodeId: string) => void,
+	) {
+		this.dragStartHandler = onStart;
+		this.dragMoveHandler = onMove;
+		this.dragEndHandler = onEnd;
 	}
 
 	renderGraph(graph: Graph) {
@@ -312,6 +326,13 @@ export class PixiStage {
 			nodeGraphics.y = y;
 		}
 
+		if (this.currentGraph && this.currentGraph.hasNode(nodeId)) {
+			try {
+				this.currentGraph.setNodeAttribute(nodeId, 'x', x);
+				this.currentGraph.setNodeAttribute(nodeId, 'y', y);
+			} catch {}
+		}
+
 		const labelText = this.labelTexts.get(nodeId);
 		if (labelText) {
             const r = this.nodeRenderRadius.get(nodeId) ?? 5;
@@ -355,6 +376,8 @@ export class PixiStage {
 	private setupNodeInteractions(graphics: Graphics, nodeId: string) {
 		let isDraggingNode = false;
     let dragOffset = { x: 0, y: 0 };
+    let dragStartWorld = { x: 0, y: 0 };
+    let hadDragMovement = false;
 
 		graphics.on('pointerover', () => {
 			if (this.isDragging) return;
@@ -372,9 +395,12 @@ export class PixiStage {
       // Compute offset between node position and world-space pointer point
       const worldPt = this.worldContainer.toLocal({ x: (event as any).global.x, y: (event as any).global.y });
       dragOffset = { x: graphics.x - worldPt.x, y: graphics.y - worldPt.y };
+      dragStartWorld = { x: worldPt.x, y: worldPt.y };
+      hadDragMovement = false;
 			graphics.alpha = 0.8;
 			// suppress hover while dragging
 			this.startUnhover();
+      if (this.dragStartHandler) this.dragStartHandler(nodeId);
 		});
 
 		graphics.on('pointermove', (event) => {
@@ -385,6 +411,10 @@ export class PixiStage {
         const newY = worldPt.y + dragOffset.y;
 				this.updateNodePosition(nodeId, newX, newY);
 				this.isDragging = true;
+        const dx0 = worldPt.x - dragStartWorld.x;
+        const dy0 = worldPt.y - dragStartWorld.y;
+        if (!hadDragMovement && (dx0*dx0 + dy0*dy0) > 9) hadDragMovement = true; // >3px
+				if (this.dragMoveHandler) this.dragMoveHandler(nodeId, newX, newY);
 			}
 		});
 
@@ -394,6 +424,8 @@ export class PixiStage {
 				this.draggedNode = null;
 				graphics.alpha = 1.0;
 				this.isDragging = false;
+				if (hadDragMovement) this.suppressClickUntil = performance.now() + 250;
+				if (this.dragEndHandler) this.dragEndHandler(nodeId);
 			}
 		});
 
@@ -403,12 +435,17 @@ export class PixiStage {
 				this.draggedNode = null;
 				graphics.alpha = 1.0;
 				this.isDragging = false;
+				if (hadDragMovement) this.suppressClickUntil = performance.now() + 250;
+				if (this.dragEndHandler) this.dragEndHandler(nodeId);
 			}
 		});
 
     // Click/tap to open file
     graphics.on('pointertap', () => {
+      // Suppress click if a drag occurred recently
+      if (performance.now() < this.suppressClickUntil) return;
       if (this.isDragging) return;
+      if (this.draggedNode !== null) return;
       if (this.nodeClickHandler) this.nodeClickHandler(nodeId);
     });
 	}

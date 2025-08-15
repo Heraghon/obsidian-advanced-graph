@@ -4,7 +4,7 @@ import { MainThreadPhysics } from './MainThreadPhysics';
 
 export class PhysicsEngine {
 	private worker: Worker | null = null;
-	private mainThreadPhysics: MainThreadPhysics;
+	public mainThreadPhysics: MainThreadPhysics;
 	private isInitialized = false;
 	private positionUpdateCallback: ((positions: Map<string, { x: number; y: number }>) => void) | null = null;
 	
