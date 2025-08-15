@@ -73,6 +73,7 @@ export interface AdvancedGraphSettings {
 		labelFontSize: number;
 		labelShowMode: 'always' | 'hover' | 'zoom';
 		labelZoomThreshold: number;
+		scaleLabelsWithNodeSize?: boolean;
 	};
 	
 	// Filter settings
@@ -161,6 +162,7 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
 		labelFontSize: 12,
 		labelShowMode: 'zoom',
 		labelZoomThreshold: 1.5,
+		scaleLabelsWithNodeSize: true,
 	},
 	
 	filters: {

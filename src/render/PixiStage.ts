@@ -271,7 +271,7 @@ export class PixiStage {
 			text: title,
 			style: {
 				fontFamily: 'Arial',
-				fontSize: this.settings.visual.labelFontSize,
+				fontSize: this.computeLabelFontSize(radius),
 				fill: 0xffffff,
 				alpha: 0.8,
 			}
@@ -285,6 +285,17 @@ export class PixiStage {
 		// Store reference
 		this.labelTexts.set(nodeId, text);
 		this.labelsContainer.addChild(text);
+	}
+
+	private computeLabelFontSize(radius: number): number {
+		const baseSize = (this.settings.visual as any).labelFontSize ?? 12;
+		if (!(this.settings.visual as any).scaleLabelsWithNodeSize) return baseSize;
+		// Map radius range [minR..maxR] to a scaling factor [0.8..1.2]
+		const minR = (this.settings.visual as any).nodeRadiusMin ?? 3.0;
+		const maxR = (this.settings.visual as any).nodeRadiusMax ?? 12.0;
+		const t = Math.max(0, Math.min(1, (radius - minR) / Math.max(1e-6, (maxR - minR))));
+		const scale = 0.8 + 0.4 * t;
+		return Math.max(8, Math.round(baseSize * scale));
 	}
 
 	private getNodeAttributes(nodeId: string): any {

@@ -116,6 +116,17 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 				}));
 
 		new Setting(containerEl)
+			.setName('Scale labels with node size')
+			.setDesc('Reduce label size for small nodes and increase for large nodes')
+			.addToggle(toggle => toggle
+				.setValue(this.plugin.settings.visual.scaleLabelsWithNodeSize ?? true)
+				.onChange(async (value) => {
+					this.plugin.settings.visual.scaleLabelsWithNodeSize = value;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
 			.setName('Size growth (γ)')
 			.setDesc('Exponent for size growth vs backlinks; higher = faster growth')
 			.addSlider(slider => slider
