@@ -47,12 +47,14 @@ export class ObsidianAdapter {
     // Pair map: sorted pair key -> { a, b, ab, ba }
     const pairMap = new Map<string, { a: string; b: string; ab: number; ba: number }>();
 		const backlinkCount = new Map<string, number>(); // file path -> backlink count
+		const uniqueSources = new Map<string, Set<string>>(); // target -> set of unique sources
 
 		console.log(`Building graph from ${files.length} files...`);
 
 		// First pass: count backlinks
 		for (const file of files) {
 			backlinkCount.set(file.path, 0);
+			if ((this.settings.physics as any).uniqueBacklinkCountingEnabled) uniqueSources.set(file.path, new Set());
 		}
 
     // Process links and count occurrences (directional)
@@ -66,9 +68,17 @@ export class ObsidianAdapter {
 				const targetFile = this.cache.getFirstLinkpathDest(link.link, file.path);
 				if (!targetFile) continue;
 
-				// Count backlinks
-				const currentBacklinks = backlinkCount.get(targetFile.path) || 0;
-				backlinkCount.set(targetFile.path, currentBacklinks + 1);
+				// Count backlinks (unique per source if enabled)
+				if ((this.settings.physics as any).uniqueBacklinkCountingEnabled) {
+					const set = uniqueSources.get(targetFile.path)!;
+					if (!set.has(sourcePath)) {
+						set.add(sourcePath);
+						backlinkCount.set(targetFile.path, (backlinkCount.get(targetFile.path) || 0) + 1);
+					}
+				} else {
+					const currentBacklinks = backlinkCount.get(targetFile.path) || 0;
+					backlinkCount.set(targetFile.path, currentBacklinks + 1);
+				}
 
         // Count directional occurrence between this pair
         const a = sourcePath < targetFile.path ? sourcePath : targetFile.path;

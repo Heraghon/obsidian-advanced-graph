@@ -182,6 +182,17 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 		containerEl.createEl('h2', { text: 'Advanced' });
 
 		new Setting(containerEl)
+			.setName('Unique backlinks for mass/size')
+			.setDesc('Count at most one link per source note when computing node mass and size')
+			.addToggle(toggle => toggle
+				.setValue(this.plugin.settings.physics.uniqueBacklinkCountingEnabled ?? true)
+				.onChange(async (value) => {
+					this.plugin.settings.physics.uniqueBacklinkCountingEnabled = value;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
+		new Setting(containerEl)
 			.setName('Mass attraction')
 			.setDesc('Enable per-ring mass gravity within connected components')
 			.addToggle(toggle => toggle

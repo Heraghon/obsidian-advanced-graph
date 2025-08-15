@@ -24,6 +24,8 @@ export interface AdvancedGraphSettings {
         linkLengthMinLimit?: number;
         linkLengthMaxLimit?: number;
         adaptiveLinkStrengthEnabled?: boolean;
+        // Backlink counting mode
+        uniqueBacklinkCountingEnabled?: boolean;
         
         // Node mass mapping
         nodeMassFunction: 'linear' | 'log' | 'sqrt'; // legacy; ignored if massGrowthGamma is set
@@ -118,6 +120,7 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
         linkLengthMinLimit: 50,
         linkLengthMaxLimit: 400,
         adaptiveLinkStrengthEnabled: true,
+        uniqueBacklinkCountingEnabled: true,
 
         // Mass attraction defaults
         massAttractionEnabled: false,
