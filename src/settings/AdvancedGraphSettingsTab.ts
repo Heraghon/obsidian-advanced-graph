@@ -53,18 +53,7 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
                     this.updateGraphViews();
                 }));
 
-		new Setting(containerEl)
-			.setName('Node Mass Function')
-			.setDesc('How to calculate node mass from backlinks')
-			.addDropdown(dropdown => dropdown
-				.addOption('linear', 'Linear')
-				.addOption('log', 'Logarithmic')
-				.addOption('sqrt', 'Square Root')
-				.setValue(this.plugin.settings.physics.nodeMassFunction)
-				.onChange(async (value: 'linear' | 'log' | 'sqrt') => {
-					this.plugin.settings.physics.nodeMassFunction = value;
-					await this.plugin.saveSettings();
-				}));
+        // Removed legacy Node Mass Function UI (superseded by massGrowthGamma)
 
 		// Visual section
 		containerEl.createEl('h2', { text: 'Visual' });
@@ -74,8 +63,8 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 			.setDesc('How to color nodes based on folders')
 			.addDropdown(drop => drop
 				.addOptions({ 'folder-blend': 'Folder blending', 'concentric': 'Concentric rings', 'radial-gradient': 'Radial gradient', 'none': 'No colors' })
-				.setValue(this.plugin.settings.visual.colorMode ?? 'folder-blend')
-				.onChange(async (value: 'folder-blend' | 'concentric' | 'radial-gradient' | 'none') => {
+				.setValue((this.plugin.settings.visual.colorMode as any) ?? 'folder-blend')
+				.onChange(async (value: any) => {
 					this.plugin.settings.visual.colorMode = value;
 					await this.plugin.saveSettings();
 					this.updateGraphViews();
@@ -93,17 +82,7 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				}));
 
-		new Setting(containerEl)
-			.setName('Maximum Node Radius')
-			.setDesc('Largest node size')
-			.addSlider(slider => slider
-				.setLimits(5, 30, 1)
-				.setValue(this.plugin.settings.visual.nodeRadiusMax)
-				.setDynamicTooltip()
-				.onChange(async (value) => {
-					this.plugin.settings.visual.nodeRadiusMax = value;
-					await this.plugin.saveSettings();
-				}));
+        // Removed legacy maximum node radius control (no clamping; size scale governs bounds)
 
 		new Setting(containerEl)
 			.setName('Show Labels')
@@ -186,6 +165,7 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 				.onChange(async (value) => {
 					this.plugin.settings.visual.edgeThicknessMax = value;
 					await this.plugin.saveSettings();
+					this.updateGraphViews();
 				}));
 
 		// Local Graph section

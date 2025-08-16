@@ -29,19 +29,9 @@ export interface AdvancedGraphSettings {
         // Backlink counting mode
         uniqueBacklinkCountingEnabled?: boolean;
         
-        // Node mass mapping
-        nodeMassFunction: 'linear' | 'log' | 'sqrt'; // legacy; ignored if massGrowthGamma is set
-        nodeMassMultiplier: number; // legacy; ignored if massGrowthGamma is set
-        nodeMassMin: number; // legacy visual clamp only
-        nodeMassMax: number; // legacy visual clamp only
+        // Unified mass mapping
         massGrowthGamma?: number; // exponent controlling mass growth rate
         
-        // Edge weight mapping
-        edgeWeightFunction: 'linear' | 'log' | 'sqrt';
-        edgeWeightMultiplier: number;
-        edgeWeightMin: number;
-        edgeWeightMax: number;
-
         // Mass attraction (component- and ring-based)
         massAttractionEnabled?: boolean;
         massAttractionStrength?: number; // G
@@ -51,59 +41,54 @@ export interface AdvancedGraphSettings {
         massRingWeightCutoff?: number; // cutoff for negligible ring weight
         massNormalizeByComponentSize?: boolean; // scale by 1/(1+|C|)
     };
-	
-	// Visual settings
-	visual: {
-		// Node appearance
-		nodeRadiusMin: number;
-		nodeRadiusMax: number;
-		nodeRadiusFunction: 'linear' | 'log' | 'sqrt';
-		colorMode?: 'none' | 'folder-blend' | 'hierarchical-hsl';
-		nodeHaloIntensity: number;
+    
+    // Visual settings
+    visual: {
+        // Node appearance
+        nodeRadiusMin: number;
+        nodeRadiusMax: number;
+        colorMode?: 'none' | 'folder-blend' | 'concentric' | 'radial-gradient';
         // Size growth exponent gamma (not a post-multiplier)
         sizeGrowthGamma?: number;
         // Global multiplicative scale applied to size growth (post-growth)
         sizeScale?: number;
-		
-		// Edge appearance
-		edgeThicknessMin: number;
-		edgeThicknessMax: number;
-		edgeCurvature: number;
-		edgeOpacityMin: number;
-		edgeOpacityMax: number;
-		
-		// Labels
-		showLabels: boolean;
-		labelFontSize: number;
-		labelShowMode: 'always' | 'hover' | 'zoom';
-		labelZoomThreshold: number;
-		scaleLabelsWithNodeSize?: boolean;
-	};
-	
-	// Filter settings
-	filters: {
-		minBacklinks: number;
-		includeFolders: string[];
-		excludeFolders: string[];
-		includeTags: string[];
-		excludeTags: string[];
-	};
-	
-	// Local graph settings
-	localGraph: {
-		radius: number;
-		includeExternal: boolean;
-		sameFolderOnly: boolean;
-	};
-	
-	// Performance settings
-	performance: {
-		maxNodes: number;
-		maxEdges: number;
-		cullingEnabled: boolean;
-		lodEnabled: boolean;
-		workerThreads: boolean;
-	};
+        
+        // Edge appearance
+        edgeThicknessMin: number;
+        edgeThicknessMax: number;
+        
+        // Labels
+        showLabels: boolean;
+        labelFontSize: number;
+        labelShowMode: 'always' | 'hover' | 'zoom';
+        labelZoomThreshold: number;
+        scaleLabelsWithNodeSize?: boolean;
+    };
+    
+    // Filter settings (unused currently)
+    filters: {
+        minBacklinks: number;
+        includeFolders: string[];
+        excludeFolders: string[];
+        includeTags: string[];
+        excludeTags: string[];
+    };
+    
+    // Local graph settings
+    localGraph: {
+        radius: number;
+        includeExternal: boolean;
+        sameFolderOnly: boolean;
+    };
+    
+    // Performance settings
+    performance: {
+        maxNodes: number;
+        maxEdges: number;
+        cullingEnabled: boolean;
+        lodEnabled: boolean;
+        workerThreads: boolean;
+    };
 }
 
 export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
@@ -114,7 +99,7 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
         massScale: 1.0,
         strongGravityMode: false,
         barnesHutTheta: 0.5,
-    hubAttractionStrength: 0.0,
+        hubAttractionStrength: 0.0,
         simulationSpeedMultiplier: 1.0,
         iterationsPerFrame: 1,
         stabilizeOnOpen: true,
@@ -137,59 +122,45 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
         massRingWeightCutoff: 0.02,
         massNormalizeByComponentSize: false,
         
-        nodeMassFunction: 'log',
-        nodeMassMultiplier: 3.0,
-        nodeMassMin: 1.0,
-        nodeMassMax: 15.0,
         massGrowthGamma: 0.8,
-        
-        edgeWeightFunction: 'sqrt',
-        edgeWeightMultiplier: 1.5,
-        edgeWeightMin: 1.0,
-        edgeWeightMax: 10.0,
     },
-	
-	visual: {
-		nodeRadiusMin: 3.0,
-		nodeRadiusMax: 12.0,
-		nodeRadiusFunction: 'sqrt',
-		colorMode: 'folder-blend',
-		nodeHaloIntensity: 0.3,
-    sizeGrowthGamma: 0.5,
-    sizeScale: 1.0,
-		
-		edgeThicknessMin: 0.5,
-		edgeThicknessMax: 3.0,
-		edgeCurvature: 0.2,
-		edgeOpacityMin: 0.1,
-		edgeOpacityMax: 0.8,
-		
-		showLabels: true,
-		labelFontSize: 12,
-		labelShowMode: 'zoom',
-		labelZoomThreshold: 1.5,
-		scaleLabelsWithNodeSize: true,
-	},
-	
-	filters: {
-		minBacklinks: 0,
-		includeFolders: [],
-		excludeFolders: [],
-		includeTags: [],
-		excludeTags: [],
-	},
-	
-	localGraph: {
-		radius: 2,
-		includeExternal: true,
-		sameFolderOnly: false,
-	},
-	
-	performance: {
-		maxNodes: 5000,
-		maxEdges: 20000,
-		cullingEnabled: true,
-		lodEnabled: true,
-		workerThreads: true,
-	},
+    
+    visual: {
+        nodeRadiusMin: 3.0,
+        nodeRadiusMax: 12.0,
+        colorMode: 'folder-blend',
+        sizeGrowthGamma: 0.5,
+        sizeScale: 1.0,
+        
+        edgeThicknessMin: 0.5,
+        edgeThicknessMax: 3.0,
+        
+        showLabels: true,
+        labelFontSize: 12,
+        labelShowMode: 'zoom',
+        labelZoomThreshold: 1.5,
+        scaleLabelsWithNodeSize: true,
+    },
+    
+    filters: {
+        minBacklinks: 0,
+        includeFolders: [],
+        excludeFolders: [],
+        includeTags: [],
+        excludeTags: [],
+    },
+    
+    localGraph: {
+        radius: 2,
+        includeExternal: true,
+        sameFolderOnly: false,
+    },
+    
+    performance: {
+        maxNodes: 5000,
+        maxEdges: 20000,
+        cullingEnabled: true,
+        lodEnabled: true,
+        workerThreads: true,
+    },
 };

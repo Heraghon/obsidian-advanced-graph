@@ -154,23 +154,11 @@ export class ObsidianAdapter {
 	}
 
     private calculateMassRaw(backlinks: number): number {
-        // Combined model: massScale * (B + 1)^gamma
-        const gamma = this.settings.physics.massGrowthGamma;
+        // Unified model: massScale * (B + 1)^gamma
+        const gamma = this.settings.physics.massGrowthGamma ?? 0.8;
         const massScale = (this.settings.physics as any).massScale ?? 1.0;
-        if (typeof gamma === 'number') {
-            const B = Math.max(0, backlinks);
-            return massScale * Math.pow(B + 1, gamma);
-        }
-        // Fallback to legacy mapping if gamma not set
-        const s = this.settings.physics.nodeMassMultiplier || 1.0;
-        const fn = this.settings.physics.nodeMassFunction || 'log';
-        const x = Math.max(0, backlinks * s);
-        let shaped = 0;
-        if (fn === 'linear') shaped = x;
-        else if (fn === 'sqrt') shaped = Math.sqrt(x);
-        else shaped = Math.log(1 + x);
-        const k = 3.0;
-        return massScale * (1 + k * shaped);
+        const B = Math.max(0, backlinks);
+        return massScale * Math.pow(B + 1, gamma);
     }
 
     // No clamping; visual sizing is handled elsewhere and physics uses massRaw
