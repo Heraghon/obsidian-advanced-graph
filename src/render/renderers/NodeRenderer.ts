@@ -22,14 +22,14 @@ export class NodeRenderer {
 		const x = attributes.x || 0;
 		const y = attributes.y || 0;
 		
-		// Compute radius from growth model (gamma) rather than post-multiplying
+		// Compute radius from growth model (gamma)
 		const minR = (this.settings.visual as any).nodeRadiusMin ?? 3.0;
-		const maxR = (this.settings.visual as any).nodeRadiusMax ?? 12.0;
 		const gammaS = (this.settings.visual as any).sizeGrowthGamma ?? 0.5;
+		const sizeScale = (this.settings.visual as any).sizeScale ?? 1.0;
 		const B = Math.max(0, attributes.backlinks || 0);
-		const base = Math.pow(B + 1, gammaS);
-		let radius = minR + base; // linear map; will clamp
-		radius = Math.max(minR, Math.min(maxR, radius));
+		const growth = Math.pow(B + 1, gammaS);
+		// Option 1: scale the entire size including base (no max clamp)
+		const radius = sizeScale * (minR + growth);
 
 		const colorMode = (this.settings.visual as any).colorMode ?? 'folder-blend';
 		const folder = attributes.folder as string;

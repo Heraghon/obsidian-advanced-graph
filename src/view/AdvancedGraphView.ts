@@ -286,15 +286,15 @@ export class AdvancedGraphView extends ItemView {
 
         // (Removed) Max link length: replaced by link length + link force
 
-        // Mass scale factor (user-facing) - number input
+        // Mass scale factor (user-facing, post-growth multiplier)
         const massRow = forcesSection.createEl('label');
         massRow.createSpan({ text: 'Mass scale ' });
         const massInput = massRow.createEl('input', { attr: { type: 'number', step: '0.1' } }) as HTMLInputElement;
-        massInput.value = String(this.plugin.settings.physics.nodeMassMultiplier ?? 1.0);
+        massInput.value = String((this.plugin.settings.physics as any).massScale ?? 1.0);
         const commitMass = async () => {
             const val = parseFloat(massInput.value);
             if (!Number.isNaN(val)) {
-                this.plugin.settings.physics.nodeMassMultiplier = val;
+                (this.plugin.settings.physics as any).massScale = val;
                 await this.plugin.saveSettings();
                 await this.refresh();
             }
@@ -302,15 +302,15 @@ export class AdvancedGraphView extends ItemView {
         massInput.addEventListener('change', commitMass);
         massInput.addEventListener('blur', commitMass);
 
-        // Size scale factor (user-facing) - number input
+        // Size scale factor (user-facing, post-growth multiplier)
         const sizeRow = displaySection.createEl('label');
         sizeRow.createSpan({ text: 'Size scale ' });
         const sizeInput = sizeRow.createEl('input', { attr: { type: 'number', step: '0.1' } }) as HTMLInputElement;
-        sizeInput.value = String(this.plugin.settings.visual.sizeScaleFactor ?? 1.0);
+        sizeInput.value = String((this.plugin.settings.visual as any).sizeScale ?? 1.0);
         const commitSize = async () => {
             const val = parseFloat(sizeInput.value);
             if (!Number.isNaN(val)) {
-                this.plugin.settings.visual.sizeScaleFactor = val;
+                (this.plugin.settings.visual as any).sizeScale = val;
                 await this.plugin.saveSettings();
                 this.updateSettings();
             }

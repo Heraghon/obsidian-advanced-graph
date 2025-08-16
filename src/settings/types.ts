@@ -6,6 +6,8 @@ export interface AdvancedGraphSettings {
         centerForce: number;
         // Repulsive force coefficient (was scalingRatio)
         repulsionStrength: number;
+        // Global multiplicative scale applied to computed mass (post-growth)
+        massScale?: number;
         strongGravityMode: boolean;
         barnesHutTheta: number;
         // Hub attraction scaling (user-advanced)
@@ -60,6 +62,8 @@ export interface AdvancedGraphSettings {
 		nodeHaloIntensity: number;
         // Size growth exponent gamma (not a post-multiplier)
         sizeGrowthGamma?: number;
+        // Global multiplicative scale applied to size growth (post-growth)
+        sizeScale?: number;
 		
 		// Edge appearance
 		edgeThicknessMin: number;
@@ -107,6 +111,7 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
         enabled: true,
         centerForce: 0.08,
         repulsionStrength: 3.0,
+        massScale: 1.0,
         strongGravityMode: false,
         barnesHutTheta: 0.5,
     hubAttractionStrength: 0.0,
@@ -151,6 +156,7 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
 		colorMode: 'folder-blend',
 		nodeHaloIntensity: 0.3,
     sizeGrowthGamma: 0.5,
+    sizeScale: 1.0,
 		
 		edgeThicknessMin: 0.5,
 		edgeThicknessMax: 3.0,
