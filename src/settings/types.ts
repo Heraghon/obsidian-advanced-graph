@@ -48,6 +48,8 @@ export interface AdvancedGraphSettings {
         nodeRadiusMin: number;
         nodeRadiusMax: number;
         colorMode?: 'none' | 'folder-blend' | 'concentric' | 'radial-gradient';
+        // Dev/demo: replace labels with lorem ipsum (visual only)
+        anonymizeLabels?: boolean;
         // Size growth exponent gamma (not a post-multiplier)
         sizeGrowthGamma?: number;
         // Global multiplicative scale applied to size growth (post-growth)
@@ -129,6 +131,7 @@ export const DEFAULT_SETTINGS: AdvancedGraphSettings = {
         nodeRadiusMin: 3.0,
         nodeRadiusMax: 12.0,
         colorMode: 'folder-blend',
+        anonymizeLabels: false,
         sizeGrowthGamma: 0.5,
         sizeScale: 1.0,
         

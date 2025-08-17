@@ -116,6 +116,17 @@ export class AdvancedGraphSettingsTab extends PluginSettingTab {
 					this.updateGraphViews();
 				}));
 
+		new Setting(containerEl)
+			.setName('Anonymize labels (dev)')
+			.setDesc('Replace labels with random lorem ipsum in the view only (does not change your files)')
+			.addToggle(toggle => toggle
+				.setValue(this.plugin.settings.visual.anonymizeLabels ?? false)
+				.onChange(async (value) => {
+					this.plugin.settings.visual.anonymizeLabels = value;
+					await this.plugin.saveSettings();
+					this.updateGraphViews();
+				}));
+
 		// Advanced section
 		containerEl.createEl('h2', { text: 'Advanced' });
 

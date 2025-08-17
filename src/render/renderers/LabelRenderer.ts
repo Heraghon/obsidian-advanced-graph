@@ -1,17 +1,35 @@
 import { Text } from 'pixi.js';
 import { StyleManager } from '../managers/StyleManager';
+import { AdvancedGraphSettings } from '../../settings/types';
 
 export class LabelRenderer {
 	private styleManager: StyleManager;
+	private settings: AdvancedGraphSettings | null = null;
 
 	constructor(styleManager: StyleManager) {
 		this.styleManager = styleManager;
 	}
 
+	setSettings(settings: AdvancedGraphSettings) {
+		this.settings = settings;
+	}
+
+	private lorem(wordCount: number): string {
+		const words = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua'.split(' ');
+		const result: string[] = [];
+		for (let i = 0; i < wordCount; i++) {
+			const idx = Math.floor(Math.random() * words.length);
+			result.push(words[idx]);
+		}
+		const s = result.join(' ');
+		return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+	}
+
 	render(nodeId: string, attributes: any, radius: number): Text {
 		const x = attributes.x || 0;
 		const y = attributes.y || 0;
-		const title = attributes.title || nodeId;
+		const anonymize = Boolean((this.settings as any)?.visual?.anonymizeLabels);
+		const title = anonymize ? this.lorem(2) : (attributes.title || nodeId);
 
 		const text = new Text({
 			text: title,

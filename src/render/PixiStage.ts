@@ -89,6 +89,7 @@ export class PixiStage {
 		this.nodeRenderer = new NodeRenderer(this.settings, this.styleManager);
 		this.edgeRenderer = new EdgeRenderer();
 		this.labelRenderer = new LabelRenderer(this.styleManager);
+		this.labelRenderer.setSettings(this.settings);
 		
 		// Initialize interaction manager
 		this.interactionManager = new InteractionManager(this.worldContainer);
