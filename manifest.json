@@ -1,11 +1,11 @@
 {
-	"id": "enhanced-graph-view",
-	"name": "Enhanced Graph View",
-	"version": "1.0.0",
+	"id": "obsidian-advanced-graph",
+	"name": "Advanced Graph",
+	"version": "0.1.0",
 	"minAppVersion": "0.15.0",
-	"description": "Customizes graph view with node sizing based on link count and edge thickness based on connection frequency.",
-	"author": "Enhanced Graph Plugin",
-	"authorUrl": "",
+	"description": "Adds a new, high-performance, and customizable graph view with advanced physics and rendering.",
+	"author": "Heraghon",
+	"authorUrl": "https://github.com/heraghon/obsidian-advanced-graph",
 	"fundingUrl": "",
 	"isDesktopOnly": false
 }
